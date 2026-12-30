@@ -17,6 +17,8 @@ import sys
 from collections import Counter
 from pathlib import Path
 
+from sas.detection import modele_disponible
+
 from .comparaison import RapportInvalide, comparer_fichiers, rendre_texte
 from .espace import (
     AucunDocumentImportable,
@@ -28,6 +30,8 @@ from .espace import (
     lire_manifeste,
     purger_espace,
 )
+from .ocr import OcrIndisponible
+from .ocr import verifier_disponible as verifier_ocr
 from .rapport import generer_rapport
 from .rapport_pdf import PdfIndisponible
 
@@ -56,11 +60,19 @@ def construire_parseur() -> argparse.ArgumentParser:
     imp.add_argument("--espace", default=ESPACE_DEFAUT, help="Espace de travail local (défaut : espace-fuitometre)")
     imp.add_argument("--pack", default="rh", help="Pack de détection du Sas (défaut : rh)")
     imp.add_argument("--remplacer", action="store_true", help="Remplacer un import existant dans cet espace")
+    imp.add_argument(
+        "--ocr", action="store_true",
+        help="Lire localement les PDF scannés avec Tesseract (pip install \"fuitometre[ocr]\")",
+    )
 
     ann = sous.add_parser("annoter", aliases=["annotate"], help="Ouvrir la page locale d'annotation")
     ann.add_argument("--espace", default=ESPACE_DEFAUT)
     ann.add_argument("--port", type=int, default=8765, help="Port local sur 127.0.0.1 (défaut : 8765)")
     ann.add_argument("--ouvrir", action="store_true", help="Ouvrir le navigateur sur la page locale")
+    ann.add_argument(
+        "--hote", default="127.0.0.1",
+        help="Interface d'écoute (défaut : 127.0.0.1). 0.0.0.0 uniquement dans un conteneur dont le port est publié sur 127.0.0.1",
+    )
 
     exp = sous.add_parser("exporter", aliases=["export"], help="Exporter les annotations au format JSONL du banc")
     exp.add_argument("--espace", default=ESPACE_DEFAUT)
@@ -99,6 +111,16 @@ def construire_parseur() -> argparse.ArgumentParser:
     return p
 
 
+def _avertir_sans_modele() -> None:
+    """Warn when the French language model is missing, because it changes the measured detector."""
+    if not modele_disponible():
+        print(
+            "ATTENTION : modèle de langue français absent, la détection des noms repose sur les règles seules. "
+            "Le taux mesuré concerne ce mode. Pour le modèle : pip install \"fuitometre[nlp]\".",
+            file=sys.stderr,
+        )
+
+
 def _imprimer_import(manifeste: dict, espace: str) -> None:
     """Print the summary of an import and the items flagged in the manifest."""
     docs = manifeste["documents"]
@@ -110,9 +132,12 @@ def _imprimer_import(manifeste: dict, espace: str) -> None:
         for avert in d.get("avertissements") or []:
             print(f"  Avertissement [{d['id']}] {d['source']} : {avert}")
 
+    nb_ocr = sum(1 for d in docs if d.get("ocr"))
+    if nb_ocr:
+        print(f"Documents lus par OCR : {nb_ocr} (relire avec attention : des erreurs de lecture sont possibles)")
     scannes = manifeste.get("scannes") or []
     if scannes:
-        print(f"PDF probablement scannés, NON importés (OCR nécessaire) : {len(scannes)}")
+        print(f"PDF probablement scannés, NON importés (OCR nécessaire, option --ocr) : {len(scannes)}")
         for s in scannes:
             print(f"  - {s['source']} : {s['raison']}")
     vides = manifeste.get("vides") or []
@@ -143,14 +168,20 @@ def _imprimer_import(manifeste: dict, espace: str) -> None:
 def _commande_importer(o) -> int:
     """Run ``importer`` and return 0 if at least one document was imported."""
     try:
-        manifeste = importer_dossier(o.source, o.espace, pack=o.pack, remplacer=o.remplacer)
+        if o.ocr:
+            verifier_ocr()
+        manifeste = importer_dossier(o.source, o.espace, pack=o.pack, remplacer=o.remplacer, ocr=o.ocr)
     except EspaceOccupe as e:
         print(f"Erreur : {e}", file=sys.stderr)
         return 2
     except AucunDocumentImportable as e:
         print(f"Erreur : {e}", file=sys.stderr)
         return 2
+    except OcrIndisponible as e:
+        print(f"Erreur : {e}", file=sys.stderr)
+        return 2
     _imprimer_import(manifeste, o.espace)
+    _avertir_sans_modele()
     return 0 if manifeste["documents"] else 1
 
 
@@ -159,9 +190,15 @@ def _commande_annoter(o) -> int:
     from .web import lancer_annotation
 
     lire_manifeste(o.espace)
+    if o.hote not in ("127.0.0.1", "localhost", "::1"):
+        print(
+            f"ATTENTION : écoute sur {o.hote}. N'utilisez cette option que dans un conteneur dont le port "
+            "est publié sur 127.0.0.1 de la machine hôte.",
+            file=sys.stderr,
+        )
     print(f"Page locale d'annotation : http://127.0.0.1:{o.port}/")
     print("Tout reste sur cette machine. Ctrl+C pour arrêter le serveur local.")
-    lancer_annotation(o.espace, port=o.port, ouvrir=o.ouvrir)
+    lancer_annotation(o.espace, port=o.port, ouvrir=o.ouvrir, hote=o.hote)
     return 0
 
 
@@ -207,6 +244,7 @@ def _commande_rapport(o) -> int:
         return 2
     stats = resultat["statistiques"]
     t = stats["taux_fuite"]
+    _avertir_sans_modele()
     print(f"Rapport Fuitomètre DSI/DPO : {resultat['html']}")
     print(f"Agrégats JSON : {resultat['json']}")
     if "pdf" in resultat:

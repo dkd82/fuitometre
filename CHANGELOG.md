@@ -7,8 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The French spaCy model moves to the optional `nlp` extra. A minimal install detects with rules only; the CLI warns and the report states the mode.
+
 ### Added
 
+- Optional local OCR for scanned PDFs: `importer --ocr` (extra `ocr`, Tesseract with French data). OCR documents are flagged in the manifest and the report.
+- `annoter --hote` to listen on another interface inside a container, with a warning when it is not loopback.
+- `Dockerfile.fuitometre` and a `docker` workflow that smoke-tests the image without network and pushes it to GHCR on release.
+- `fuitometre[all]` extra.
 - `fuitometre rapport --pdf`: PDF report with a validation block for the DPO (optional `reportlab`, `pip install "fuitometre[pdf]"`).
 - `fuitometre rapport --dpia`: Markdown annex pre-filled for a data protection impact assessment, with explicit `[À COMPLÉTER]` fields.
 - `fuitometre comparer`: compare two aggregated JSON reports over time, with a warning when the samples differ.

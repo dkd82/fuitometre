@@ -1,0 +1,23 @@
+# Image Fuitomètre : mesure locale des fuites résiduelles, avec modèle français, OCR et rapport PDF.
+# Usage et options réseau : voir la section « Docker » du README.
+FROM python:3.12-slim
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-fra \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /build
+COPY pyproject.toml README.md LICENSE ./
+COPY fuitometre ./fuitometre
+COPY sas ./sas
+RUN pip install --no-cache-dir ".[nlp,ocr,pdf]" && rm -rf /build
+
+RUN useradd --create-home --uid 10001 fuitometre \
+    && mkdir /documents /espace \
+    && chown fuitometre /espace
+USER fuitometre
+WORKDIR /espace
+VOLUME ["/espace"]
+
+ENTRYPOINT ["fuitometre"]
+CMD ["--help"]

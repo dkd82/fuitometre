@@ -146,6 +146,11 @@ def _modele():
         return None
 
 
+def modele_disponible() -> bool:
+    """Tell whether the French spaCy model is installed (``fuitometre[nlp]``)."""
+    return _modele() is not None
+
+
 class Detecteur:
     """Personal data detector loaded from a YAML pack.
 

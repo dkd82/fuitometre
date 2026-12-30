@@ -587,3 +587,67 @@ def test_comparaison_de_deux_rapports(tmp_path, capsys):
     with pytest.raises(RapportInvalide):
         comparer_fichiers(tmp_path / "x.json", chemin_a)
     assert cli.main(["comparer", "--avant", str(tmp_path / "x.json"), "--apres", str(chemin_a)]) == 2
+
+
+def test_ocr_optionnel_importe_un_pdf_scanne(tmp_path, monkeypatch, capsys):
+    from fuitometre import ocr
+    from fuitometre.rapport import textes_limites
+
+    source = tmp_path / "source"
+    source.mkdir()
+    shutil.copy(EXEMPLES / "scan_sans_texte.pdf", source / "scan.pdf")
+    espace = tmp_path / "espace"
+
+    # Sans --ocr : le PDF est signalé et non importé.
+    assert cli.main(["importer", "--source", str(source), "--espace", str(espace)]) == 1
+    assert "--ocr" in capsys.readouterr().out
+
+    monkeypatch.setattr(cli, "verifier_ocr", lambda: None)
+    monkeypatch.setattr(ocr, "ocr_pdf", lambda chemin, langue="fra": ("Contact : Jean Martin, 06 12 34 56 78.", 1))
+    assert cli.main(["importer", "--source", str(source), "--espace", str(espace), "--remplacer", "--ocr"]) == 0
+    assert "lus par OCR : 1" in capsys.readouterr().out
+    manifeste = lire_manifeste(espace)
+    assert manifeste["documents"][0]["ocr"] is True and not manifeste["scannes"]
+
+    doc_id = manifeste["documents"][0]["id"]
+    enregistrer_annotation(espace, doc_id, [], True)
+    stats = construire_statistiques(espace)
+    assert stats["documents"]["lus_par_ocr"] == 1
+    assert any("OCR" in limite for limite in textes_limites(stats))
+
+
+def test_ocr_indisponible_est_refuse_proprement(tmp_path, monkeypatch, capsys):
+    from fuitometre import ocr
+
+    def absent():
+        raise ocr.OcrIndisponible("tesseract absent")
+
+    monkeypatch.setattr(cli, "verifier_ocr", absent)
+    source = _source_mini(tmp_path)
+    assert cli.main(["importer", "--source", str(source), "--espace", str(tmp_path / "e"), "--ocr"]) == 2
+    assert "tesseract absent" in capsys.readouterr().err
+
+
+def test_avertissement_sans_modele_de_langue(tmp_path, monkeypatch, capsys):
+    from fuitometre.rapport import textes_limites
+
+    monkeypatch.setattr(cli, "modele_disponible", lambda: False)
+    source = _source_mini(tmp_path)
+    assert cli.main(["importer", "--source", str(source), "--espace", str(tmp_path / "e")]) == 0
+    assert "règles seules" in capsys.readouterr().err
+    stats = construire_statistiques(_espace_demo(tmp_path))
+    stats["mode_detection"] = "règles seules"
+    assert any("modèle de langue français" in limite for limite in textes_limites(stats))
+
+
+def test_annoter_hote_non_local_est_signale(tmp_path, monkeypatch, capsys):
+    from fuitometre import web
+
+    espace = _espace_demo(tmp_path)
+    appels = []
+    monkeypatch.setattr(web, "lancer_annotation", lambda e, **kw: appels.append(kw))
+    capsys.readouterr()
+    assert cli.main(["annoter", "--espace", str(espace)]) == 0
+    assert appels[-1]["hote"] == "127.0.0.1" and "ATTENTION" not in capsys.readouterr().err
+    assert cli.main(["annoter", "--espace", str(espace), "--hote", "0.0.0.0"]) == 0
+    assert appels[-1]["hote"] == "0.0.0.0" and "conteneur" in capsys.readouterr().err

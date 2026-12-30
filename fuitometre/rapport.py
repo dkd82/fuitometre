@@ -239,6 +239,7 @@ def construire_statistiques(
             "fichiers_vides": len(manifeste.get("vides") or []),
             "erreurs_extraction": len(manifeste.get("erreurs") or []),
             "fichiers_ignores": len(manifeste.get("ignores") or []),
+            "lus_par_ocr": sum(1 for meta in manifeste["documents"] if meta.get("ocr")),
         },
         "taux_fuite": {
             "documents_avec_fuite": k,
@@ -342,6 +343,16 @@ def textes_limites(stats: dict) -> list[str]:
             0,
             f"Rapport partiel : {_entier(d['non_relus'])} document(s) importé(s) ne sont pas encore relus et "
             "sont exclus du calcul.",
+        )
+    if d.get("lus_par_ocr"):
+        limites.append(
+            f"{_entier(d['lus_par_ocr'])} document(s) ont été lus par OCR : une erreur de reconnaissance peut "
+            "masquer ou créer une donnée et modifier le taux mesuré."
+        )
+    if stats["mode_detection"] == "règles seules":
+        limites.append(
+            "Le modèle de langue français n'était pas installé : la détection des noms de personnes repose sur "
+            "les règles seules, et le taux mesuré ne vaut que pour ce mode."
         )
     if d["scannes_exclus"]:
         limites.append(
