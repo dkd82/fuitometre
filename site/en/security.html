@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Security and compliance | Fuitomètre</title>
+  <meta name="description" content="Threat model, commitments and limits of Fuitomètre: local processing, no network call, aggregated report, explicit purge, vulnerability reporting.">
+  <meta name="theme-color" content="#12302d">
+  <link rel="canonical" href="https://fuitometre.optidata-services.com/en/security.html">
+  <link rel="alternate" hreflang="fr" href="https://fuitometre.optidata-services.com/securite.html">
+  <link rel="alternate" hreflang="en" href="https://fuitometre.optidata-services.com/en/security.html">
+  <link rel="alternate" hreflang="x-default" href="https://fuitometre.optidata-services.com/securite.html">
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/styles.css">
+  <script src="/assets/app.js" defer></script>
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:site_name" content="Fuitomètre">
+  <meta property="og:title" content="Security and compliance | Fuitomètre">
+  <meta property="og:description" content="Threat model, commitments and limits of Fuitomètre: local processing, no network call, aggregated report, explicit purge, vulnerability reporting.">
+  <meta property="og:url" content="https://fuitometre.optidata-services.com/en/security.html">
+  <meta property="og:image" content="https://fuitometre.optidata-services.com/assets/og-image.png">
+  <meta name="twitter:card" content="summary_large_image">
+</head>
+<body>
+<a class="sursaut" href="#contenu">Skip to content</a>
+<header class="site-entete" id="haut">
+  <div class="conteneur barre">
+    <a class="marque" href="/en/" aria-label="Fuitomètre, home">
+      <img src="/assets/favicon.svg" alt="" width="40" height="40">
+      <span class="marque-texte">Fuitomètre</span>
+    </a>
+    <nav class="navigation" id="navigation" aria-label="Main navigation">
+      <a href="/en/">Home</a>
+      <a href="/en/#methode">The method</a>
+      <a href="/en/benchmark.html">Benchmark</a>
+      <a href="/en/security.html">Security</a>
+      <a href="/en/#faq">FAQ</a>
+      <a href="/securite.html" hreflang="fr" lang="fr">Français</a>
+    </nav>
+    <a class="bouton bouton-petit bouton-entete" href="/en/pilot.html">Pilot assessment</a>
+    <button class="bouton-menu" type="button" aria-expanded="false" aria-controls="navigation" aria-label="Open the menu">
+      <span></span><span></span><span></span>
+    </button>
+  </div>
+</header>
+<main id="contenu">
+  <section class="section" aria-labelledby="titre-securite">
+    <div class="conteneur">
+      <div class="entete-section">
+        <p class="surtitre sombre">Security and compliance</p>
+        <h1 id="titre-securite">What Fuitomètre guarantees, and what it does not.</h1>
+        <p>IT security or a DPO must be able to judge the tool without taking our word for it. This page summarizes the threat model and points to the source code, public under the Apache-2.0 licence.</p>
+      </div>
+      <div class="grille-trois">
+        <article class="carte-probleme"><span class="numero-carte">01</span><h2>Local processing</h2>
+          <p>Import, annotation, measurement, report and purge all run on the client's machine. The annotation page listens only on <code>127.0.0.1</code>. The tool makes no network call and ships no telemetry, CDN or remote font.</p></article>
+        <article class="carte-probleme"><span class="numero-carte">02</span><h2>Aggregated report</h2>
+          <p>The HTML and PDF reports and their JSON contain only counts and rates: no real value, no file name, no document identifier. They can be shared with IT security and the DPO.</p></article>
+        <article class="carte-probleme"><span class="numero-carte">03</span><h2>Explicit purge</h2>
+          <p>The <code>purger</code> command deletes the imported documents, the annotations and the local exports, after confirmation. Only aggregated reports remain, unless <code>--tout</code> is used. An export copied elsewhere must be deleted separately.</p></article>
+      </div>
+    </div>
+  </section>
+  <section class="section section-comparaison" aria-labelledby="titre-limites">
+    <div class="conteneur">
+      <div class="entete-section">
+        <h2 id="titre-limites">Stated limits</h2>
+        <p>Fuitomètre measures a residual leak; it does not pseudonymize, does not anonymize and does not prove that no leak exists.</p>
+      </div>
+      <ul>
+        <li>Only annotated direct data is counted; indirect data (salary, rare job title, health, context) is not.</li>
+        <li>Human review remains imperfect; reading the whole raw text limits omissions without removing them. With two annotators, the report gives their agreement (kappa).</li>
+        <li>Scanned PDFs are only read if the local OCR is enabled, and recognized text may contain errors; images, e-mail attachments and DOCX headers and footers are not extracted. Anything not read is flagged, never silently ignored.</li>
+        <li>The result depends on the masking tool measured, its configuration and the sample provided. The 95% Wilson confidence interval makes that uncertainty visible.</li>
+        <li>An external connector is code you choose: if it calls a remote service, your documents go to that service. Fuitomètre itself makes no network call.</li>
+        <li>Pseudonymization is not anonymization: the GDPR still applies.</li>
+      </ul>
+      <p>Detailed method: <a href="https://github.com/dkd82/fuitometre/blob/main/docs/methodology.md" rel="noopener">docs/methodology.md</a>.</p>
+    </div>
+  </section>
+  <section class="section" aria-labelledby="titre-divulgation">
+    <div class="conteneur">
+      <div class="entete-section">
+        <h2 id="titre-divulgation">Report a vulnerability</h2>
+        <p>Reports are made privately through <a href="https://github.com/dkd82/fuitometre/security/advisories/new" rel="noopener">GitHub private reporting</a>, with no real document attached. We aim to acknowledge within 7 days. See the <a href="https://github.com/dkd82/fuitometre/blob/main/SECURITY.md" rel="noopener">security policy</a> and the <a href="/.well-known/security.txt">security.txt file</a>.</p>
+        <p>This site sets no cookie, uses no tracker and loads no remote resource.</p>
+      </div>
+    </div>
+  </section>
+</main>
+<footer class="pied">
+  <div class="conteneur pied-bas">
+    <span>© 2026 Optidata Services, Fuitomètre</span>
+    <a href="/en/">Home</a>
+    <a href="/en/benchmark.html">Public benchmark</a>
+    <a href="/en/pilot.html">Pilot assessment</a>
+    <a href="/en/security.html">Security &amp; compliance</a>
+    <a href="mailto:contact@optidata-services.com">contact@optidata-services.com</a>
+  </div>
+</footer>
+</body>
+</html>

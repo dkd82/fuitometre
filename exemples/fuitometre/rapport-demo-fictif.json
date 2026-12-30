@@ -4,7 +4,17 @@
   "titre": "Rapport du Fuitomètre",
   "sous_titre": "Mesure des fuites résiduelles de la pseudonymisation",
   "destinataires": "DSI et DPO",
-  "date": "2026-12-30",
+  "date": "2026-12-31",
+  "connecteur": {
+    "type": "sas",
+    "nom": "rh"
+  },
+  "annotation": {
+    "reference": "annotateur",
+    "annotateurs_reference": 1,
+    "annotateurs_actifs": 1,
+    "accords": []
+  },
   "pack": "rh",
   "mode_detection": "règles + modèle français",
   "partiel": false,
@@ -21,7 +31,8 @@
     "scannes_exclus": 1,
     "fichiers_vides": 0,
     "erreurs_extraction": 0,
-    "fichiers_ignores": 0
+    "fichiers_ignores": 0,
+    "lus_par_ocr": 0
   },
   "taux_fuite": {
     "documents_avec_fuite": 1,
@@ -145,5 +156,27 @@
     "documents_bloques": 0,
     "documents_avec_alerte": 2,
     "documents_fuites_signalees": 0
-  }
+  },
+  "tracabilite": {
+    "version_outil": "0.1.1",
+    "empreinte_algorithme": "SHA-256",
+    "empreinte_jeu_mesure": "d5d28aef604d379f089cfe3a3bfd5cd6ee841a76a6158c089f9207d9c0aa7d46"
+  },
+  "recommandations": [
+    {
+      "priorite": "haute",
+      "sujet": "Type « matricule » : 1 sur 2 occurrence(s) non masquée(s)",
+      "action": "Ajouter ou corriger une règle de détection (motif ou dictionnaire du pack) pour ce type. Relancer ensuite la mesure sur le même échantillon."
+    },
+    {
+      "priorite": "moyenne",
+      "sujet": "1 PDF probablement scanné(s) hors périmètre",
+      "action": "Passer ces PDF à l'OCR, les importer à nouveau, puis relancer la mesure."
+    },
+    {
+      "priorite": "basse",
+      "sujet": "Échantillon de 5 document(s) : intervalle de confiance large",
+      "action": "Pour une précision d'environ ±5 points dans le cas le plus défavorable, prévoir 385 documents relus ; ±10 points : 97 documents."
+    }
+  ]
 }

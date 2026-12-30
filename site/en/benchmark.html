@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Public benchmark of the Sas | Fuitomètre</title>
+  <meta name="description" content="Reproducible results of the Sas on fictitious HR documents: leak rate, confidence interval, tuning sets and control set, with their limits.">
+  <meta name="theme-color" content="#12302d">
+  <link rel="canonical" href="https://fuitometre.optidata-services.com/en/benchmark.html">
+  <link rel="alternate" hreflang="fr" href="https://fuitometre.optidata-services.com/benchmark.html">
+  <link rel="alternate" hreflang="en" href="https://fuitometre.optidata-services.com/en/benchmark.html">
+  <link rel="alternate" hreflang="x-default" href="https://fuitometre.optidata-services.com/benchmark.html">
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/styles.css">
+  <script src="/assets/app.js" defer></script>
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:site_name" content="Fuitomètre">
+  <meta property="og:title" content="Public benchmark of the Sas | Fuitomètre">
+  <meta property="og:description" content="Reproducible results of the Sas on fictitious HR documents: leak rate, confidence interval, tuning sets and control set, with their limits.">
+  <meta property="og:url" content="https://fuitometre.optidata-services.com/en/benchmark.html">
+  <meta property="og:image" content="https://fuitometre.optidata-services.com/assets/og-image.png">
+  <meta name="twitter:card" content="summary_large_image">
+</head>
+<body>
+<a class="sursaut" href="#contenu">Skip to content</a>
+<header class="site-entete" id="haut">
+  <div class="conteneur barre">
+    <a class="marque" href="/en/" aria-label="Fuitomètre, home">
+      <img src="/assets/favicon.svg" alt="" width="40" height="40">
+      <span class="marque-texte">Fuitomètre</span>
+    </a>
+    <nav class="navigation" id="navigation" aria-label="Main navigation">
+      <a href="/en/">Home</a>
+      <a href="/en/#methode">The method</a>
+      <a href="/en/benchmark.html">Benchmark</a>
+      <a href="/en/security.html">Security</a>
+      <a href="/en/#faq">FAQ</a>
+      <a href="/benchmark.html" hreflang="fr" lang="fr">Français</a>
+    </nav>
+    <a class="bouton bouton-petit bouton-entete" href="/en/pilot.html">Pilot assessment</a>
+    <button class="bouton-menu" type="button" aria-expanded="false" aria-controls="navigation" aria-label="Open the menu">
+      <span></span><span></span><span></span>
+    </button>
+  </div>
+</header>
+<main id="contenu">
+  <section class="section" aria-labelledby="titre-benchmark">
+    <div class="conteneur">
+      <div class="entete-section">
+        <p class="surtitre sombre">Public benchmark</p>
+        <h1 id="titre-benchmark">What the Sas lets through on fictitious documents.</h1>
+        <p>The Sas is the pseudonymization gateway of the repository, used as the first tool measured. These figures come from a command you can run again. Results of version 0.1.1, on 2026-12-31, with 400 documents per set.</p>
+      </div>
+      <div class="grille-trois">
+        <article class="carte-probleme"><span class="numero-carte">17.0%</span><h2>of the control-set documents keep at least one piece of data</h2><p>68 out of 400, 95% confidence interval: 13.6% to 21.0%.</p></article>
+        <article class="carte-probleme"><span class="numero-carte">36.5%</span><h2>without the language model (rules only)</h2><p>146 out of 400, 95% interval: 31.9% to 41.3%. The model makes a real difference.</p></article>
+        <article class="carte-probleme"><span class="numero-carte">4.5%</span><h2>when a person handles the alerts</h2><p>The Sas flags doubtful words: of 68 documents with a leak, 50 have every forgotten piece flagged. 18 document(s) out of 400 would remain. Indication only: the flagging was designed after seeing these leaks.</p></article>
+      </div>
+    </div>
+  </section>
+  <section class="section section-comparaison" aria-labelledby="titre-limites-bench">
+    <div class="conteneur">
+      <div class="entete-section"><h2 id="titre-limites-bench">Read this before quoting these figures</h2></div>
+      <ul>
+        <li><strong>These documents are fictitious</strong>, generated from templates. The result does not predict the leak rate on your documents: it must be measured on a real sample, annotated by a person.</li>
+        <li><strong>The control set is no longer independent.</strong> Its errors were read after version 0.2: the next version of the Sas must be measured on a new set.</li>
+        <li><strong>The tuning sets are used to tune the detector.</strong> Their near-zero score is not a measure of what it will do on unseen documents.</li>
+        <li>Only annotated direct data is counted, and a document counts as leaking as soon as one piece of its data is not fully masked.</li>
+      </ul>
+    </div>
+  </section>
+  <section class="section" aria-labelledby="titre-resultats">
+    <div class="conteneur">
+      <div class="entete-section"><h2 id="titre-resultats">Results by set</h2></div>
+      <div class="tableau-enveloppe">
+        <table class="tableau-comparaison">
+          <thead><tr><th scope="col">Set</th><th scope="col">Documents with a leak</th><th scope="col">Rate</th><th scope="col">95% interval</th><th scope="col">Unmasked data</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Control set, with language model</th><td>68 / 400</td><td>17.0%</td><td>13.6% – 21.0%</td><td>95 / 1640</td></tr>
+            <tr><th scope="row">Control set, rules only</th><td>146 / 400</td><td>36.5%</td><td>31.9% – 41.3%</td><td>327 / 1640</td></tr>
+            <tr><th scope="row">Tuning set (used to tune)</th><td>1 / 400</td><td>0.2%</td><td>0.0% – 1.4%</td><td>1 / 2320</td></tr>
+            <tr><th scope="row">Old control set (used to tune)</th><td>2 / 400</td><td>0.5%</td><td>0.1% – 1.8%</td><td>2 / 2050</td></tr>
+            <tr><th scope="row">Difficult formats (used to tune)</th><td>93 / 400</td><td>23.2%</td><td>19.4% – 27.6%</td><td>101 / 1840</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="entete-section">
+        <h2 id="titre-reproduire">Reproduce</h2>
+        <p>The figures can be reproduced with the language model installed:</p>
+        <pre><code>pip install &quot;fuitometre[nlp]&quot;
+python -m sas.banc</code></pre>
+        <p><a href="/assets/benchmark-sas.html">Full benchmark report (HTML, in French)</a> · <a href="/assets/benchmark-sas.json">Figures as JSON</a></p>
+        <p>To measure a masking tool other than the Sas, see the <a href="https://github.com/dkd82/fuitometre/blob/main/docs/connectors.md" rel="noopener">connectors</a>.</p>
+      </div>
+    </div>
+  </section>
+</main>
+<footer class="pied">
+  <div class="conteneur pied-bas">
+    <span>© 2026 Optidata Services, Fuitomètre</span>
+    <a href="/en/">Home</a>
+    <a href="/en/benchmark.html">Public benchmark</a>
+    <a href="/en/pilot.html">Pilot assessment</a>
+    <a href="/en/security.html">Security &amp; compliance</a>
+    <a href="mailto:contact@optidata-services.com">contact@optidata-services.com</a>
+  </div>
+</footer>
+</body>
+</html>

@@ -1,0 +1,68 @@
+{
+  "date": "2026-12-31",
+  "version": "0.1.1",
+  "documents_par_jeu": 400,
+  "modele_de_langue": true,
+  "jeux": {
+    "nouveau jeu de contrôle": {
+      "documents": 400,
+      "avec_fuite": 68,
+      "taux_pourcent": 17.0,
+      "ic95_pourcent": [
+        13.6,
+        21.0
+      ],
+      "fuites_signalees": 50,
+      "donnees": 1640,
+      "donnees_non_masquees": 95
+    },
+    "nouveau jeu de contrôle, règles seules": {
+      "documents": 400,
+      "avec_fuite": 146,
+      "taux_pourcent": 36.5,
+      "ic95_pourcent": [
+        31.9,
+        41.3
+      ],
+      "fuites_signalees": 80,
+      "donnees": 1640,
+      "donnees_non_masquees": 327
+    },
+    "réglage : mise au point": {
+      "documents": 400,
+      "avec_fuite": 1,
+      "taux_pourcent": 0.2,
+      "ic95_pourcent": [
+        0.0,
+        1.4
+      ],
+      "fuites_signalees": 0,
+      "donnees": 2320,
+      "donnees_non_masquees": 1
+    },
+    "réglage : ancien contrôle": {
+      "documents": 400,
+      "avec_fuite": 2,
+      "taux_pourcent": 0.5,
+      "ic95_pourcent": [
+        0.1,
+        1.8
+      ],
+      "fuites_signalees": 0,
+      "donnees": 2050,
+      "donnees_non_masquees": 2
+    },
+    "réglage : formats difficiles": {
+      "documents": 400,
+      "avec_fuite": 93,
+      "taux_pourcent": 23.2,
+      "ic95_pourcent": [
+        19.4,
+        27.6
+      ],
+      "fuites_signalees": 68,
+      "donnees": 1840,
+      "donnees_non_masquees": 101
+    }
+  }
+}

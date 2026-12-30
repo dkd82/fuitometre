@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fuitomètre: leaks are not assumed, they are measured.</title>
+  <meta name="description" content="Fuitomètre locally measures the residual leaks of your pseudonymization: leak rate, confidence interval, IT security and DPO report with no real value. Your documents stay on your machine.">
+  <meta name="theme-color" content="#12302d">
+  <link rel="canonical" href="https://fuitometre.optidata-services.com/en/">
+  <link rel="alternate" hreflang="fr" href="https://fuitometre.optidata-services.com/">
+  <link rel="alternate" hreflang="en" href="https://fuitometre.optidata-services.com/en/">
+  <link rel="alternate" hreflang="x-default" href="https://fuitometre.optidata-services.com/">
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/styles.css">
+  <script src="/assets/app.js" defer></script>
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:locale:alternate" content="fr_FR">
+  <meta property="og:site_name" content="Fuitomètre">
+  <meta property="og:title" content="Fuitomètre: leaks are not assumed, they are measured.">
+  <meta property="og:description" content="Measure what your pseudonymization still lets through. Local by design, measured evidence, IT security and DPO report with no real value.">
+  <meta property="og:url" content="https://fuitometre.optidata-services.com/en/">
+  <meta property="og:image" content="https://fuitometre.optidata-services.com/assets/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Fuitomètre: leaks are not assumed, they are measured.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Fuitomètre: leaks are not assumed, they are measured.">
+  <meta name="twitter:description" content="Measure what your pseudonymization still lets through. Local by design, measured evidence, IT security and DPO report with no real value.">
+  <meta name="twitter:image" content="https://fuitometre.optidata-services.com/assets/og-image.png">
+  <script type="application/ld+json">
+[
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "Fuitomètre",
+    "applicationCategory": "SecurityApplication",
+    "operatingSystem": "Windows, macOS, Linux",
+    "description": "Local measurement of the residual leaks of a pseudonymization: leak rate, Wilson confidence interval, IT security and DPO report with no real value.",
+    "url": "https://fuitometre.optidata-services.com/en/",
+    "license": "https://www.apache.org/licenses/LICENSE-2.0",
+    "codeRepository": "https://github.com/dkd82/fuitometre",
+    "inLanguage": "en",
+    "publisher": {
+      "@type": "Organization",
+      "name": "Optidata Services",
+      "url": "https://optidata-services.com"
+    }
+  },
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "Do we have to send you our documents?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "No, never. That is the very principle of Fuitomètre: the tool runs on your machine, on a folder you choose. No document is sent to Optidata Services or to a third party. This site collects no document and sets no cookie."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Does Fuitomètre anonymize documents?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "No. Fuitomètre measures what your pseudonymization still lets through. It does not replace your masking tool: it checks its result and produces measured evidence. Pseudonymization is not anonymization; the GDPR still applies."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Which file formats are supported?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "TXT, DOCX, PDF containing text, and EML. PDFs with no extractable text are flagged as probably scanned: they must go through OCR and be imported again. Empty, corrupted or unknown files are also flagged, never silently ignored."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "How many documents should be analyzed?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "A sample is enough for a first measure, but precision depends on its size: the confidence interval is wide on a small sample, and the report says so. Fuitomètre does not claim the sample is representative of all your activity; it documents that limit."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Does the report contain real data?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "No. The HTML report and its aggregated JSON only contain counts and rates: no value, no document identifier, no file name. The JSONL export does contain the texts and annotations: it stays in the local folder and the purge command deletes it."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "How does a pilot assessment work?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "A scoping call defines the perimeter and the data types to mark. Your teams run Fuitomètre on a sample, at your site. You read the report together, then the documents, annotations and exports are deleted with the purge command. Only aggregated reports are kept."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Is Internet access needed to use the tool?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "No. Once installed, Fuitomètre works offline: import, annotation page, measurement, report and purge are entirely local. The annotation page listens only on 127.0.0.1 and loads no remote resource."
+        }
+      }
+    ]
+  }
+]
+  </script>
+</head>
+<body>
+<a class="sursaut" href="#contenu">Skip to content</a>
+
+<header class="site-entete" id="haut">
+  <div class="conteneur barre">
+    <a class="marque" href="#haut" aria-label="Fuitomètre, home">
+      <img src="/assets/favicon.svg" alt="" width="40" height="40">
+      <span class="marque-texte">Fuitomètre</span>
+    </a>
+    <nav class="navigation" id="navigation" aria-label="Main navigation">
+      <a href="#methode">The method</a>
+      <a href="#preuve">The proof</a>
+      <a href="/en/benchmark.html">Benchmark</a>
+      <a href="/en/security.html">Security</a>
+      <a href="#faq">FAQ</a>
+      <a href="/" hreflang="fr" lang="fr">Français</a>
+    </nav>
+    <a class="bouton bouton-petit bouton-entete" href="/en/pilot.html">Pilot assessment</a>
+    <button class="bouton-menu" type="button" aria-expanded="false" aria-controls="navigation" aria-label="Open the menu">
+      <span></span><span></span><span></span>
+    </button>
+  </div>
+</header>
+
+<main id="contenu">
+
+  <section class="hero" aria-labelledby="titre-hero">
+    <div class="conteneur hero-grille">
+      <div class="hero-texte">
+        <p class="surtitre">Local measurement of pseudonymization leaks</p>
+        <h1 id="titre-hero">Leaks are not assumed, <em>they are measured.</em></h1>
+        <p class="chapeau">Fuitomètre puts a number on what your pseudonymization still lets through. Your documents stay on your machine; the report for IT security and the DPO contains no real value.</p>
+        <div class="hero-actions">
+          <a class="bouton bouton-accent" href="/en/pilot.html">Request a pilot assessment</a>
+          <a class="bouton bouton-fantome" href="/assets/rapport-demo-fictif.html" target="_blank" rel="noopener" hreflang="fr">See a sample report (in French) <span class="externe" aria-hidden="true">↗</span></a>
+        </div>
+        <p class="hero-mention">The sample report is fictitious and clearly labelled as such.</p>
+        <ul class="hero-preuves" aria-label="Fuitomètre commitments">
+          <li><strong>0</strong> documents sent</li>
+          <li><strong>95% CI</strong> Wilson interval</li>
+          <li><strong>0</strong> real values in the report</li>
+          <li><strong>1</strong> command to purge</li>
+        </ul>
+      </div>
+
+      <aside class="apercu" aria-label="Preview of the Fuitomètre report, fictitious example">
+        <span class="ruban-fictif">Fictitious example</span>
+        <div class="apercu-entete">
+          <img src="/assets/favicon.svg" alt="" width="36" height="36">
+          <div>
+            <strong>Fuitomètre report</strong>
+            <span>IT security and DPO, December 30, 2026</span>
+          </div>
+          <span class="etiquette-agrege">Aggregated</span>
+        </div>
+        <div class="apercu-score">
+          <div class="jauge jauge-20" role="img" aria-label="Leak rate: 20 percent">
+            <strong>20<span>%</span></strong>
+          </div>
+          <div class="apercu-score-texte">
+            <span class="petite-etiquette">Leak rate</span>
+            <strong>1 document out of 5</strong>
+            <p>95% CI: 3.6% to 62.5%</p>
+            <span class="methode-puce">Wilson, 95% level</span>
+          </div>
+        </div>
+        <ul class="apercu-lignes">
+          <li><span>Unmasked data</span><strong>1 / 34</strong></li>
+          <li><span>Scanned PDF flagged and excluded</span><strong>1</strong></li>
+          <li><span>Real values in the report</span><strong>0</strong></li>
+        </ul>
+        <div class="apercu-pied">
+          <span class="point-ambre"></span>
+          <span>Leaks are not assumed, they are measured.</span>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <section class="bande-confiance" aria-label="Fuitomètre pillars">
+    <div class="conteneur bande-confiance-grille">
+      <div class="pilier">
+        <span class="pilier-icone" aria-hidden="true">01</span>
+        <div><strong>Local by design</strong><span>No document leaves your machine.</span></div>
+      </div>
+      <div class="pilier">
+        <span class="pilier-icone" aria-hidden="true">02</span>
+        <div><strong>Measured evidence</strong><span>Rate, confidence interval, limits.</span></div>
+      </div>
+      <div class="pilier">
+        <span class="pilier-icone" aria-hidden="true">03</span>
+        <div><strong>Human review</strong><span>The whole text is read before any proposal is shown.</span></div>
+      </div>
+      <div class="pilier">
+        <span class="pilier-icone" aria-hidden="true">04</span>
+        <div><strong>Report with no real value</strong><span>A document IT security and the DPO can share.</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="probleme" aria-labelledby="titre-probleme">
+    <div class="conteneur">
+      <div class="entete-section">
+        <p class="surtitre sombre">The blind spot</p>
+        <h2 id="titre-probleme">Without a measure, a leak stays a hypothesis.</h2>
+        <p>You have deployed masking, a pseudonymizer or a gateway. The real question is not “is it planned?”, but: <strong>how many documents still let a piece of data through?</strong></p>
+      </div>
+      <div class="grille-trois">
+        <article class="carte-probleme">
+          <span class="numero-carte">01</span>
+          <h3>Masking is not proof</h3>
+          <p>A detector can miss a name, an internal reference or an address split over two lines. Without a measure, those misses stay invisible.</p>
+        </article>
+        <article class="carte-probleme">
+          <span class="numero-carte">02</span>
+          <h3>Proposals are not the truth</h3>
+          <p>An annotator who only reads the highlighted passages cannot see what the tool missed. The review must cover the whole text.</p>
+        </article>
+        <article class="carte-probleme">
+          <span class="numero-carte">03</span>
+          <h3>The DPO expects figures</h3>
+          <p>“The masking works” is not proof. A rate, its confidence interval and its limits allow a documented decision.</p>
+        </article>
+      </div>
+      <p class="citation-cadre">A rate without a confidence interval or limits is an opinion, not a measure.</p>
+    </div>
+  </section>
+
+  <section class="section section-methode" id="methode" aria-labelledby="titre-methode">
+    <div class="conteneur">
+      <div class="entete-section">
+        <p class="surtitre sombre">The method</p>
+        <h2 id="titre-methode">Four steps, no data leaves the machine.</h2>
+        <p>The whole workflow fits in a local CLI and a page served only on <code>127.0.0.1</code>.</p>
+      </div>
+      <ol class="grille-methode">
+        <li class="etape-methode">
+          <span class="etape-numero">1</span>
+          <h3>Import</h3>
+          <p>TXT, DOCX, text PDF and EML from a local folder. Probably scanned PDFs are flagged for OCR, never silently ignored.</p>
+          <span class="etape-detail">Subfolders included, errors listed</span>
+        </li>
+        <li class="etape-methode">
+          <span class="etape-numero">2</span>
+          <h3>Review</h3>
+          <p>The page first shows the whole raw text, with no highlighting. You then correct the Sas proposals: remove, retype, add what was missed.</p>
+          <span class="etape-detail">Confirmation of a full review is required</span>
+        </li>
+        <li class="etape-methode">
+          <span class="etape-numero">3</span>
+          <h3>Measure</h3>
+          <p>The Sas is replayed on the annotated documents. Every piece of data that is not fully masked is counted, by type and by format, with its confidence interval.</p>
+          <span class="etape-detail">Wilson 95%, no silent approximation</span>
+        </li>
+        <li class="etape-methode">
+          <span class="etape-numero">4</span>
+          <h3>Prove and purge</h3>
+          <p>You get an aggregated HTML and JSON report with no real value, and a JSONL accepted by the existing benchmark. One command deletes the working data.</p>
+          <span class="etape-detail">Reports kept, documents and annotations deleted</span>
+        </li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="section section-preuve" id="preuve" aria-labelledby="titre-preuve">
+    <div class="conteneur preuve-grille">
+      <div class="preuve-texte">
+        <p class="surtitre sombre">The proof</p>
+        <h2 id="titre-preuve">A report that IT security and the DPO can read without exposing a single piece of data.</h2>
+        <p>The Fuitomètre report is aggregated by construction. It contains no text, no file name and no document identifier. You can archive it and share it.</p>
+        <ul class="liste-preuves">
+          <li><span class="puce-ok" aria-hidden="true">✓</span><span><strong>Leak rate</strong> with a 95% Wilson confidence interval.</span></li>
+          <li><span class="puce-ok" aria-hidden="true">✓</span><span><strong>Results by data type</strong> and by file format.</span></li>
+          <li><span class="puce-ok" aria-hidden="true">✓</span><span><strong>Complementary indicators</strong>: unmasked data, useless maskings, exact restorations, blocked documents.</span></li>
+          <li><span class="puce-ok" aria-hidden="true">✓</span><span><strong>Explicit limits</strong>: sample, indirect data, scanned PDFs, extraction errors.</span></li>
+          <li><span class="puce-ok" aria-hidden="true">✓</span><span><strong>Traceability</strong>: JSONL export accepted by the existing benchmark, and the annotator guide provided.</span></li>
+        </ul>
+        <div class="preuve-actions">
+          <a class="bouton" href="/assets/rapport-demo-fictif.html" target="_blank" rel="noopener">See the sample report <span class="externe" aria-hidden="true">↗</span></a>
+          <a class="bouton bouton-secondaire" href="/assets/guide-annotateur.pdf" target="_blank" rel="noopener">Read the annotator guide (PDF)</a>
+        </div>
+      </div>
+      <div class="carte-rapport" aria-label="Report excerpt, fictitious example">
+        <span class="ruban-fictif">Fictitious example</span>
+        <div class="carte-rapport-entete">
+          <img src="/assets/favicon.svg" alt="" width="34" height="34">
+          <div><strong>FUITOMÈTRE</strong><span>Measurement of residual pseudonymization leaks</span></div>
+        </div>
+        <div class="carte-rapport-titre">
+          <span>Fuitomètre report</span>
+          <small>For IT security and the DPO, December 30, 2026</small>
+        </div>
+        <div class="carte-rapport-resultat">
+          <strong>20.0%</strong>
+          <span>of the analyzed documents still hold at least one fragment of annotated data after masking.</span>
+        </div>
+        <div class="carte-rapport-table">
+          <div class="ligne-table entete-table"><span>Format</span><span>Docs</span><span>Leaks</span><span>Rate</span></div>
+          <div class="ligne-table"><span>TXT</span><span>2</span><span>1</span><span>50.0%</span></div>
+          <div class="ligne-table"><span>DOCX</span><span>1</span><span>0</span><span>0.0%</span></div>
+          <div class="ligne-table"><span>EML</span><span>1</span><span>0</span><span>0.0%</span></div>
+          <div class="ligne-table"><span>PDF</span><span>1</span><span>0</span><span>0.0%</span></div>
+        </div>
+        <div class="carte-rapport-pied">
+          <span class="badge-agrege">Aggregated document</span>
+          <span>No real value, no file name</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section section-comparaison" id="comparaison" aria-labelledby="titre-comparaison">
+    <div class="conteneur">
+      <div class="entete-section">
+        <p class="surtitre sombre">The difference</p>
+        <h2 id="titre-comparaison">What Fuitomètre adds</h2>
+        <p>Fuitomètre does not replace your pseudonymizer, your DLP or your DPO. It measures what remains after they have done their work.</p>
+      </div>
+      <div class="tableau-enveloppe">
+        <table class="tableau-comparaison">
+          <caption class="sr-only">Comparison of approaches to controlling data leaks</caption>
+          <thead>
+            <tr>
+              <th scope="col">Criterion</th>
+              <th scope="col">Masking tool</th>
+              <th scope="col">Manual audit</th>
+              <th scope="col" class="col-fuite">Fuitomètre</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">Measures the residual leak rate</th>
+              <td><span class="pastille non">No</span></td>
+              <td><span class="pastille partiel">Partial</span></td>
+              <td class="col-fuite"><span class="pastille oui">Yes</span></td>
+            </tr>
+            <tr>
+              <th scope="row">Explicit confidence interval and limits</th>
+              <td><span class="pastille non">No</span></td>
+              <td><span class="pastille non">Rarely</span></td>
+              <td class="col-fuite"><span class="pastille oui">Yes</span></td>
+            </tr>
+            <tr>
+              <th scope="row">Guided full review before any proposal</th>
+              <td><span class="pastille non">No</span></td>
+              <td><span class="pastille oui">Yes</span></td>
+              <td class="col-fuite"><span class="pastille oui">Yes</span></td>
+            </tr>
+            <tr>
+              <th scope="row">Documents kept on your machine</th>
+              <td><span class="pastille partiel">Depends on the tool</span></td>
+              <td><span class="pastille oui">Yes</span></td>
+              <td class="col-fuite"><span class="pastille oui">Yes</span></td>
+            </tr>
+            <tr>
+              <th scope="row">Report that can be shared with no real value</th>
+              <td><span class="pastille non">No</span></td>
+              <td><span class="pastille non">No</span></td>
+              <td class="col-fuite"><span class="pastille oui">Yes</span></td>
+            </tr>
+            <tr>
+              <th scope="row">Purge of documents and annotations in one command</th>
+              <td><span class="pastille non">No</span></td>
+              <td><span class="pastille partiel">Manual</span></td>
+              <td class="col-fuite"><span class="pastille oui">Yes</span></td>
+            </tr>
+            <tr>
+              <th scope="row">Reproducible and auditable result</th>
+              <td><span class="pastille non">No</span></td>
+              <td><span class="pastille partiel">Difficult</span></td>
+              <td class="col-fuite"><span class="pastille oui">Yes</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="note-tableau">Indicative comparison of uses. A masking tool protects, a manual audit informs and Fuitomètre measures what stays visible. These approaches complement each other.</p>
+    </div>
+  </section>
+
+  <section class="section section-souverainete" id="souverainete" aria-labelledby="titre-souverainete">
+    <div class="conteneur souverainete-grille">
+      <div>
+        <p class="surtitre clair">Sovereignty</p>
+        <h2 id="titre-souverainete">Your documents never leave your machine. <em>Never.</em></h2>
+        <p class="souverainete-chapeau">Fuitomètre is installed and runs locally. No account, no cloud, no document sent. The annotation page listens only on <code>127.0.0.1</code>.</p>
+        <ul class="liste-souverainete">
+          <li><strong>0 network calls</strong> from the tool: import, annotation, measurement, report and purge all stay local.</li>
+          <li><strong>Aggregated report by construction</strong>: no text, no file name, no document identifier.</li>
+          <li><strong>Explicit purge</strong>: imported documents, annotations and exports are deleted; only reports with no real value remain.</li>
+          <li><strong>No external model</strong>, no CDN, no remote font, no telemetry.</li>
+        </ul>
+      </div>
+      <div class="terminal" aria-label="Example of a command-line run">
+        <div class="terminal-barre">
+          <span class="demo-points" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span>terminal, client machine</span>
+        </div>
+        <div class="terminal-corps">
+          <p><span class="prompt">$</span> python -m fuitometre importer <span class="option">--source</span>./documents <span class="option">--espace</span>./espace-fuitometre</p>
+          <p class="sortie">5 documents imported, 1 scanned PDF flagged</p>
+          <p><span class="prompt">$</span> python -m fuitometre annoter <span class="option">--espace</span>./espace-fuitometre</p>
+          <p class="sortie">Local page: http://127.0.0.1:8765/</p>
+          <p><span class="prompt">$</span> python -m fuitometre rapport <span class="option">--espace</span>./espace-fuitometre</p>
+          <p class="sortie">Report: ./espace-fuitometre/rapports/rapport-fuitometre.html</p>
+          <p><span class="prompt">$</span> python -m fuitometre purger <span class="option">--espace</span>./espace-fuitometre <span class="option">--oui</span></p>
+          <p class="sortie">5 documents, annotations and exports deleted</p>
+          <p class="curseur" aria-hidden="true">▋</p>
+        </div>
+        <div class="terminal-pied">
+          <span>The report stays.</span>
+          <strong>The rest disappears.</strong>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="cas-usage" aria-labelledby="titre-cas-usage">
+    <div class="conteneur">
+      <div class="entete-section">
+        <p class="surtitre sombre">Who it is for</p>
+        <h2 id="titre-cas-usage">What each role can do with the report.</h2>
+      </div>
+      <div class="grille-quatre">
+        <article class="carte-role">
+          <span class="role-etiquette">DPO, compliance</span>
+          <h3>Document the residual risk</h3>
+          <p>An aggregated report, explicit limits and an audit trail you can use without exposing the data of the people concerned.</p>
+        </article>
+        <article class="carte-role">
+          <span class="role-etiquette">CIO, CISO</span>
+          <h3>Check what is really protected</h3>
+          <p>A leak rate by format and by data type to prioritize fixes and back up budgets.</p>
+        </article>
+        <article class="carte-role">
+          <span class="role-etiquette">Consulting firms</span>
+          <h3>Bring a measure, not an impression</h3>
+          <p>A reproducible protocol, an annotator guide and a JSONL export to compare setups.</p>
+        </article>
+        <article class="carte-role">
+          <span class="role-etiquette">Vendors, integrators</span>
+          <h3>Prove the value of their masking</h3>
+          <p>An independent measure of what remains, done at the client's site, without handing over their documents.</p>
+        </article>
+      </div>
+
+      <div class="livrables" aria-label="Deliverables">
+        <div class="livrable">
+          <span class="livrable-type">Report</span>
+          <h3>Aggregated HTML + JSON</h3>
+          <p>Rate, confidence interval, results by type and by format, limits.</p>
+        </div>
+        <div class="livrable">
+          <span class="livrable-type">Export</span>
+          <h3>JSONL for the benchmark</h3>
+          <p>One line per annotated document, positions in characters, accepted by <code>python -m sas.banc --docs</code>.</p>
+        </div>
+        <div class="livrable">
+          <span class="livrable-type">Method</span>
+          <h3>Annotator guide</h3>
+          <p>One page to review without being led only by the Sas proposals. <a href="/assets/guide-annotateur.pdf" target="_blank" rel="noopener">Download the PDF</a>.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section section-faq" id="faq" aria-labelledby="titre-faq">
+    <div class="conteneur faq-grille">
+      <div class="entete-section">
+        <p class="surtitre sombre">Frequently asked questions</p>
+        <h2 id="titre-faq">What IT security, the DPO and teams ask.</h2>
+        <p>For any other question, write to <a href="mailto:contact@optidata-services.com">contact@optidata-services.com</a>.</p>
+      </div>
+      <div class="faq-liste">
+        <details open>
+          <summary>Do we have to send you our documents?</summary>
+          <p>No, never. That is the very principle of Fuitomètre: the tool runs on your machine, on a folder you choose. No document is sent to Optidata Services or to a third party. This site collects no document and sets no cookie.</p>
+        </details>
+        <details>
+          <summary>Does Fuitomètre anonymize documents?</summary>
+          <p>No. Fuitomètre measures what your pseudonymization still lets through. It does not replace your masking tool: it checks its result and produces measured evidence. Pseudonymization is not anonymization; the GDPR still applies.</p>
+        </details>
+        <details>
+          <summary>Which file formats are supported?</summary>
+          <p>TXT, DOCX, PDF containing text, and EML. PDFs with no extractable text are flagged as probably scanned: they must go through OCR and be imported again. Empty, corrupted or unknown files are also flagged, never silently ignored.</p>
+        </details>
+        <details>
+          <summary>How many documents should be analyzed?</summary>
+          <p>A sample is enough for a first measure, but precision depends on its size: the confidence interval is wide on a small sample, and the report says so. Fuitomètre does not claim the sample is representative of all your activity; it documents that limit.</p>
+        </details>
+        <details>
+          <summary>Does the report contain real data?</summary>
+          <p>No. The HTML report and its aggregated JSON only contain counts and rates: no value, no document identifier, no file name. The JSONL export does contain the texts and annotations: it stays in the local folder and the purge command deletes it.</p>
+        </details>
+        <details>
+          <summary>How does a pilot assessment work?</summary>
+          <p>A scoping call defines the perimeter and the data types to mark. Your teams run Fuitomètre on a sample, at your site. You read the report together, then the documents, annotations and exports are deleted with the purge command. Only aggregated reports are kept.</p>
+        </details>
+        <details>
+          <summary>Is Internet access needed to use the tool?</summary>
+          <p>No. Once installed, Fuitomètre works offline: import, annotation page, measurement, report and purge are entirely local. The annotation page listens only on <code>127.0.0.1</code> and loads no remote resource.</p>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <section class="section section-contact" id="contact" aria-labelledby="titre-contact">
+    <div class="conteneur">
+      <div class="panneau-contact">
+        <div class="panneau-contact-texte">
+          <p class="surtitre clair">Pilot assessment</p>
+          <h2 id="titre-contact">A pilot assessment on your documents.</h2>
+          <p>A sample of your documents, a report IT security and the DPO can read, no data leaving your walls.</p>
+          <div class="contact-actions">
+            <a class="bouton bouton-accent" href="mailto:contact@optidata-services.com?subject=Fuitometre%20pilot%20assessment">Request a pilot assessment</a>
+            <a class="bouton bouton-fantome" href="mailto:contact@optidata-services.com">contact@optidata-services.com</a>
+          </div>
+        </div>
+        <div class="panneau-contact-essai">
+          <span class="essai-etiquette">Try it locally</span>
+          <p>One command runs the full fictitious demo on your machine.</p>
+          <div class="commande-copie">
+            <code id="commande-demo">python -m fuitometre demo</code>
+            <button type="button" class="bouton-copier" data-copier="commande-demo">Copy</button>
+          </div>
+          <p class="essai-mention">Fictitious document, nothing sent, sample report included</p>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="pied">
+  <div class="conteneur pied-grille">
+    <div class="pied-marque">
+      <a class="marque marque-pied" href="#haut" aria-label="Fuitomètre, back to top">
+        <img src="/assets/favicon.svg" alt="" width="40" height="40">
+        <span class="marque-texte">Fuitomètre</span>
+      </a>
+      <p>Leaks are not assumed, they are measured.</p>
+      <p class="pied-note">A site with no cookie, no tracker and no remote resource. This site collects no data.</p>
+    </div>
+    <nav class="pied-nav" aria-label="Footer navigation">
+      <div>
+        <strong>Explore</strong>
+        <a href="#probleme">The problem</a>
+        <a href="#methode">The method</a>
+        <a href="#preuve">The proof</a>
+      </div>
+      <div>
+        <strong>Resources</strong>
+        <a href="/assets/rapport-demo-fictif.html" target="_blank" rel="noopener">Sample report (French)</a>
+        <a href="/assets/guide-annotateur.pdf" target="_blank" rel="noopener">Annotator guide (French)</a>
+        <a href="#comparaison">Comparison</a>
+        <a href="#faq">FAQ</a>
+        <a href="/en/benchmark.html">Public benchmark</a>
+        <a href="/en/pilot.html">Pilot assessment</a>
+        <a href="/en/security.html">Security &amp; compliance</a>
+        <a href="/" hreflang="fr" lang="fr">Version française</a>
+        <a href="https://github.com/dkd82/fuitometre" rel="noopener">Source code (GitHub)</a>
+      </div>
+      <div>
+        <strong>Contact</strong>
+        <a href="mailto:contact@optidata-services.com">contact@optidata-services.com</a>
+        <a href="https://optidata-services.com" rel="noopener">optidata-services.com</a>
+        <span>Fuitomètre by Optidata Services</span>
+      </div>
+    </nav>
+  </div>
+  <div class="conteneur pied-bas">
+    <span>© <span id="annee">2026</span> Optidata Services, Fuitomètre</span>
+    <span>A measure, not an opinion.</span>
+  </div>
+</footer>
+</body>
+</html>

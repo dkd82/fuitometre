@@ -122,6 +122,8 @@ docker compose up -d --build site
 cat DEPLOIEMENT.md
 ```
 
+Le site existe en français et en anglais (`site/en/`), avec une page de diagnostic pilote (tarif sur devis), une page sécurité et un benchmark public. Les pages de rapport (rapport d'exemple, benchmark) sont générées par `python scripts/generer_pages_site.py`, qui déplace leurs styles dans des fichiers CSS externes à cause de la Content-Security-Policy stricte.
+
 Le guide de déploiement couvre la création du dépôt Git, l'enregistrement DNS, le déploiement VPS derrière Nginx et l'activation de HTTPS avec Certbot. L'image Open Graph est dans `site/assets/og-image.png`, le guide annotateur PDF dans `site/assets/guide-annotateur.pdf`, et le rapport d'exemple dans `site/assets/rapport-demo-fictif.html`.
 
 ## Identité

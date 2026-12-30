@@ -8,6 +8,7 @@
 "use strict";
 
 (function () {
+  const anglais = document.documentElement.lang === "en";
   const entete = document.querySelector(".site-entete");
   const boutonMenu = document.querySelector(".bouton-menu");
   const navigation = document.querySelector("#navigation");
@@ -25,14 +26,16 @@
     if (!boutonMenu || !navigation) return;
     navigation.classList.remove("ouvert");
     boutonMenu.setAttribute("aria-expanded", "false");
-    boutonMenu.setAttribute("aria-label", "Ouvrir le menu");
+    boutonMenu.setAttribute("aria-label", anglais ? "Open the menu" : "Ouvrir le menu");
   }
 
   if (boutonMenu && navigation) {
     boutonMenu.addEventListener("click", function () {
       const ouvert = navigation.classList.toggle("ouvert");
       boutonMenu.setAttribute("aria-expanded", String(ouvert));
-      boutonMenu.setAttribute("aria-label", ouvert ? "Fermer le menu" : "Ouvrir le menu");
+      boutonMenu.setAttribute("aria-label", ouvert
+        ? (anglais ? "Close the menu" : "Fermer le menu")
+        : (anglais ? "Open the menu" : "Ouvrir le menu"));
     });
     navigation.addEventListener("click", function (evenement) {
       if (evenement.target.closest("a")) fermerMenu();
@@ -104,7 +107,7 @@
         try { copie = document.execCommand("copy"); } catch (_) { copie = false; }
         selection.removeAllRanges();
       }
-      bouton.textContent = copie ? "Copié" : "Sélectionné";
+      bouton.textContent = copie ? (anglais ? "Copied" : "Copié") : (anglais ? "Selected" : "Sélectionné");
       window.setTimeout(function () { bouton.textContent = libelle; }, 1800);
     });
   });
