@@ -1,4 +1,4 @@
-"""Tests du Sas : masquage, restauration, flux et passerelle compatible OpenAI."""
+"""Sas tests: masking, restoration, stream, and OpenAI-compatible gateway."""
 import json
 
 import httpx

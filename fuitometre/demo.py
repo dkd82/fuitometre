@@ -1,8 +1,8 @@
-"""Démo fictive complète, reproductible en une commande.
+"""Complete fictitious demo, reproducible in a single command.
 
-La démo génère un corpus strictement fictif, l'importe, simule la relecture
-humaine, écrit l'export JSONL et produit un rapport marqué « Exemple fictif ».
-Elle ne lit aucun document réel et ne fait aucun appel réseau.
+The demo generates a strictly fictitious corpus, imports it, simulates human
+review, writes the JSONL export and produces a report marked "Exemple fictif".
+It reads no real document and makes no network call.
 """
 from __future__ import annotations
 
@@ -21,19 +21,19 @@ from .rapport import generer_rapport
 
 
 def executer_demo(espace: str | Path, pack: str = "rh") -> dict:
-    """Importe, annote et mesure un corpus fictif, puis écrit le rapport.
+    """Import, annotate and measure a fictitious corpus, then write the report.
 
-    L'espace de démonstration est réinitialisé à chaque exécution. Une référence
-    interne absente des propositions du Sas est ajoutée pendant la relecture
-    simulée, afin d'illustrer une fuite résiduelle mesurée.
+    The demo workspace is reset on each run. An internal reference missing from
+    the Sas proposals is added during the simulated review, in order to
+    illustrate a measured residual leak.
 
-    Arguments :
-        espace: Dossier de travail de la démonstration.
-        pack: Pack de détection du Sas à utiliser.
+    Arguments:
+        espace: Working folder of the demo.
+        pack: Sas detection pack to use.
 
-    Retours :
-        Chemins de l'espace, de l'export, du HTML et du JSON, avec les
-        statistiques agrégées du rapport.
+    Returns:
+        Paths of the workspace, the export, the HTML and the JSON, with the
+        aggregated statistics of the report.
     """
     with tempfile.TemporaryDirectory(prefix="fuitometre-demo-source-") as dossier_temporaire:
         source = generer_documents_fictifs(Path(dossier_temporaire) / "documents")
@@ -41,8 +41,8 @@ def executer_demo(espace: str | Path, pack: str = "rh") -> dict:
         for meta in manifeste["documents"]:
             document = charger_document(espace, meta["id"])
             entites = [dict(e) for e in document["propositions"]]
-            # Le Sas rate cette référence : la relecture humaine la rajoute,
-            # ce qui donne un exemple de fuite résiduelle mesurée.
+            # The Sas misses this reference: human review adds it back,
+            # which gives an example of a measured residual leak.
             if "REF-7741" in document["texte"]:
                 debut = document["texte"].index("REF-7741")
                 fin = debut + len("REF-7741")

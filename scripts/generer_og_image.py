@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Génère l'image Open Graph 1200 x 630 du site Fuitomètre (nécessite Pillow).
+"""Generates the 1200 x 630 Open Graph image for the Fuitomètre site (requires Pillow).
 
-L'image reprend la palette et le symbole de la marque. Elle est écrite dans
-``site/assets/og-image.png`` et référencée par les balises Open Graph et Twitter
-de la page d'accueil.
+The image reuses the brand palette and symbol. It is written to
+``site/assets/og-image.png`` and referenced by the Open Graph and Twitter tags
+of the home page.
 """
 from __future__ import annotations
 
@@ -19,17 +19,17 @@ REGULIER = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
 
 
 def police(chemin: str, taille: int):
-    """Charge une police TrueType locale à la taille demandée."""
+    """Loads a local TrueType font at the requested size."""
     return ImageFont.truetype(chemin, taille)
 
 
 def melange(a, b, t):
-    """Interpole linéairement entre deux couleurs RGB selon le facteur ``t``."""
+    """Linearly interpolates between two RGB colors according to factor ``t``."""
     return tuple(round(a[i] + (b[i] - a[i]) * t) for i in range(3))
 
 
 def dessiner_logo(draw, x, y, taille):
-    """Dessine le symbole du Fuitomètre, jauge dans une chambre de Sas, à la position indiquée."""
+    """Draws the Fuitomètre symbol, a gauge in a Sas chamber, at the indicated position."""
     draw.rounded_rectangle((x, y, x + taille, y + taille), radius=int(taille * .25), fill=(18, 48, 45))
     echelle = taille / 64
     cx, cy = x + 32 * echelle, y + 43 * echelle
@@ -44,7 +44,7 @@ def dessiner_logo(draw, x, y, taille):
 
 
 def main() -> None:
-    """Compose l'image Open Graph avec le dégradé, le logo, la baseline et la carte de rapport."""
+    """Composes the Open Graph image with the gradient, logo, tagline, and report card."""
     largeur, hauteur = 1200, 630
     fond = Image.new("RGB", (largeur, hauteur), (12, 36, 33))
     pixels = fond.load()
@@ -80,7 +80,7 @@ def main() -> None:
     draw.text((114, 543), "Mesure locale, 0 document envoyé", font=police(BOLD, 14), fill=(217, 235, 230))
     draw.text((72, 590), "fuitometre.optidata-services.com", font=police(REGULIER, 15), fill=(135, 168, 161))
 
-    # Carte rapport
+    # Report card
     draw.rounded_rectangle((818, 82, 1136, 552), radius=20, fill=(251, 253, 252))
     draw.rounded_rectangle((835, 98, 963, 122), radius=12, fill=(255, 244, 217), outline=(212, 160, 42), width=1)
     draw.text((846, 102), "EXEMPLE FICTIF", font=police(BOLD, 11), fill=(116, 82, 0))

@@ -1,4 +1,4 @@
-"""Tests de bout en bout de Fuitomètre sur documents strictement fictifs."""
+"""End-to-end tests of Fuitomètre on strictly fictitious documents."""
 from __future__ import annotations
 
 import json

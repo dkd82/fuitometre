@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Génère le guide annotateur d'une page au format PDF (nécessite reportlab).
+"""Generates the one-page annotator guide in PDF format (requires reportlab).
 
-Le texte source est celui de ``GUIDE-ANNOTATEUR.md``, condensé pour tenir sur une
-seule page A4. Le PDF produit est copié dans ``site/assets/guide-annotateur.pdf``
-afin d'être proposé au téléchargement sur le site vitrine.
+The source text is the one from ``GUIDE-ANNOTATEUR.md``, condensed to fit on a
+single A4 page. The produced PDF is copied to ``site/assets/guide-annotateur.pdf``
+so that it can be offered for download on the showcase site.
 """
 from __future__ import annotations
 
@@ -32,10 +32,10 @@ PAPIER = colors.HexColor("#f3f5f4")
 
 
 def styles():
-    """Déclare les polices locales et retourne les styles de paragraphe du guide.
+    """Declares the local fonts and returns the paragraph styles for the guide.
 
-    Retours :
-        Dictionnaire des styles ReportLab utilisés par :func:`main`.
+    Returns:
+        Dictionary of ReportLab styles used by :func:`main`.
     """
     pdfmetrics.registerFont(TTFont("Fuitometre", REGULIER))
     pdfmetrics.registerFont(TTFont("Fuitometre-Bold", BOLD))
@@ -54,7 +54,7 @@ def styles():
 
 
 def main() -> None:
-    """Construit et écrit le PDF une page du guide de l'annotateur."""
+    """Builds and writes the one-page PDF of the annotator guide."""
     st = styles()
     doc = SimpleDocTemplate(
         str(SORTIE), pagesize=A4,
@@ -149,7 +149,7 @@ def main() -> None:
         st["pied"]))
 
     def pied_de_page(canvas, doc_):
-        """Dessine le filet et le pied de page sur chaque page du PDF."""
+        """Draws the rule and footer on each page of the PDF."""
         canvas.saveState()
         canvas.setStrokeColor(TRAIT)
         canvas.setLineWidth(0.5)

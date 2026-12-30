@@ -1,4 +1,4 @@
-"""Point d'entrée de compatibilité pour l'ancienne commande ``python -m sas.mesure``."""
+"""Compatibility entry point for the old ``python -m sas.mesure`` command."""
 from __future__ import annotations
 
 from fuitometre.cli import main

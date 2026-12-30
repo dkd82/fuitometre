@@ -1,10 +1,10 @@
-"""Extraction locale des documents à annoter.
+"""Local extraction of the documents to annotate.
 
-Aucun fichier n'est envoyé sur le réseau. Les formats pris en charge sont TXT,
-DOCX, PDF contenant du texte et EML. Un PDF sans texte extractible n'est pas
-ignoré : il est signalé comme probablement scanné. Les erreurs de lecture et les
-formats inconnus remontent sous forme d':class:`ErreurExtraction` ou de résultat
-explicite, afin que l'import puisse les lister dans le manifeste.
+No file is sent over the network. The supported formats are TXT, DOCX, PDF
+containing text and EML. A PDF without extractable text is not ignored: it is
+flagged as probably scanned. Read errors and unknown formats are raised as
+:class:`ErreurExtraction` or as an explicit result, so that the import can list
+them in the manifest.
 """
 from __future__ import annotations
 
@@ -24,20 +24,20 @@ W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 
 
 class ErreurExtraction(Exception):
-    """Le fichier est lisible sur le disque mais son contenu ne peut pas être extrait."""
+    """The file is readable on disk but its content cannot be extracted."""
 
 
 @dataclass
 class ResultatExtraction:
-    """Résultat de l'extraction d'un fichier.
+    """Result of extracting a file.
 
-    Attributes :
-        format: Format court du fichier (``TXT``, ``DOCX``, ``PDF`` ou ``EML``).
-        texte: Texte extrait et normalisé, vide si aucun contenu n'a été trouvé.
-        scanne: Vrai lorsque le PDF ne contient aucun texte extractible.
-        pages: Nombre de pages pour un PDF, ``None`` pour les autres formats.
-        pages_vides: Nombre de pages PDF sans texte extractible.
-        avertissements: Messages non bloquants à remonter à l'utilisateur.
+    Attributes:
+        format: Short format of the file (``TXT``, ``DOCX``, ``PDF`` or ``EML``).
+        texte: Extracted and normalized text, empty if no content was found.
+        scanne: True when the PDF contains no extractable text.
+        pages: Number of pages for a PDF, ``None`` for the other formats.
+        pages_vides: Number of PDF pages without extractable text.
+        avertissements: Non-blocking messages to report to the user.
     """
 
     format: str
@@ -49,17 +49,17 @@ class ResultatExtraction:
 
 
 def format_fichier(chemin: str | Path) -> str | None:
-    """Renvoie le format court d'un fichier d'après son extension, ou ``None`` s'il est inconnu."""
+    """Return the short format of a file based on its extension, or ``None`` if it is unknown."""
     return FORMATS_SUPPORTES.get(Path(chemin).suffix.lower())
 
 
 def normaliser_texte(texte: str) -> str:
-    """Normalise les fins de ligne et retire les caractères nuls."""
+    """Normalize line endings and remove null characters."""
     return texte.replace("\r\n", "\n").replace("\r", "\n").replace("\x00", "")
 
 
 def _decoder_texte(brut: bytes) -> str:
-    """Décode un fichier texte en détectant les BOM UTF-8 et UTF-16, puis plusieurs encodages courants."""
+    """Decode a text file by detecting UTF-8 and UTF-16 BOMs, then several common encodings."""
     if brut.startswith(codecs.BOM_UTF8):
         return brut.decode("utf-8-sig")
     if brut.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)):
@@ -75,10 +75,10 @@ def _decoder_texte(brut: bytes) -> str:
 
 
 def extraire_txt(chemin: str | Path) -> str:
-    """Lit un fichier TXT et le décode avec le premier encodage reconnu.
+    """Read a TXT file and decode it with the first recognized encoding.
 
-    Lève :
-        ErreurExtraction: Si le fichier est illisible ou si son encodage est inconnu.
+    Raises:
+        ErreurExtraction: If the file is unreadable or if its encoding is unknown.
     """
     try:
         brut = Path(chemin).read_bytes()
@@ -88,7 +88,7 @@ def extraire_txt(chemin: str | Path) -> str:
 
 
 def _texte_paragraphe_docx(p: ET.Element) -> str:
-    """Concatène les fragments texte, tabulations et sauts d'un paragraphe WordprocessingML."""
+    """Concatenate the text runs, tabs and breaks of a WordprocessingML paragraph."""
     morceaux: list[str] = []
     for el in p.iter():
         if el.tag == W + "t":
@@ -103,7 +103,7 @@ def _texte_paragraphe_docx(p: ET.Element) -> str:
 
 
 def _parcourir_cellule_docx(parent: ET.Element, blocs: list[str]) -> None:
-    """Parcourt une cellule DOCX et ajoute ses paragraphes et tableaux imbriqués."""
+    """Traverse a DOCX cell and add its paragraphs and nested tables."""
     for enfant in parent:
         if enfant.tag == W + "p":
             blocs.append(_texte_paragraphe_docx(enfant))
@@ -114,7 +114,7 @@ def _parcourir_cellule_docx(parent: ET.Element, blocs: list[str]) -> None:
 
 
 def _texte_table_docx(table: ET.Element) -> str:
-    """Met en forme un tableau DOCX ligne par ligne, avec des barres verticales entre les cellules."""
+    """Format a DOCX table row by row, with vertical bars between cells."""
     lignes = []
     for ligne in table.findall(W + "tr"):
         cellules = []
@@ -128,7 +128,7 @@ def _texte_table_docx(table: ET.Element) -> str:
 
 
 def _parcourir_corps_docx(parent: ET.Element, lignes: list[str]) -> None:
-    """Parcourt le corps d'un DOCX et ajoute ses paragraphes et tableaux dans l'ordre."""
+    """Traverse the body of a DOCX and add its paragraphs and tables in order."""
     for enfant in parent:
         if enfant.tag == W + "p":
             lignes.append(_texte_paragraphe_docx(enfant))
@@ -139,10 +139,10 @@ def _parcourir_corps_docx(parent: ET.Element, lignes: list[str]) -> None:
 
 
 def extraire_docx(chemin: str | Path) -> str:
-    """Extrait paragraphes et tableaux dans l'ordre du document, sans dépendance externe.
+    """Extract paragraphs and tables in document order, without external dependency.
 
-    Lève :
-        ErreurExtraction: Si l'archive DOCX est corrompue, incomplète ou illisible.
+    Raises:
+        ErreurExtraction: If the DOCX archive is corrupted, incomplete or unreadable.
     """
     try:
         with zipfile.ZipFile(chemin) as archive:
@@ -167,14 +167,14 @@ def extraire_docx(chemin: str | Path) -> str:
 
 
 def extraire_pdf(chemin: str | Path) -> ResultatExtraction:
-    """Extrait le texte page par page d'un PDF avec pypdf.
+    """Extract the text of a PDF page by page with pypdf.
 
-    Un PDF sans aucun texte extractible est renvoyé avec ``scanne=True`` afin
-    d'être signalé. Les pages vides sont comptées séparément.
+    A PDF without any extractable text is returned with ``scanne=True`` so that
+    it is flagged. Empty pages are counted separately.
 
-    Lève :
-        ErreurExtraction: Si pypdf est absent, si le PDF est illisible ou s'il est
-            chiffré par un mot de passe.
+    Raises:
+        ErreurExtraction: If pypdf is missing, if the PDF is unreadable or if it
+            is password encrypted.
     """
     try:
         from pypdf import PdfReader
@@ -201,7 +201,7 @@ def extraire_pdf(chemin: str | Path) -> ResultatExtraction:
         for page in lecteur.pages:
             try:
                 texte = page.extract_text() or ""
-            except Exception:  # noqa: BLE001 - une page illisible ne doit pas masquer les autres
+            except Exception:  # noqa: BLE001 - an unreadable page must not hide the others
                 texte = ""
             texte = texte.replace("\x00", "").strip("\n")
             if texte.strip():
@@ -217,16 +217,16 @@ def extraire_pdf(chemin: str | Path) -> ResultatExtraction:
 
 
 class _ExtracteurHTML(HTMLParser):
-    """Transforme un corps HTML d'e-mail en texte lisible, sans exécuter ni charger rien."""
+    """Turn an e-mail HTML body into readable text, without executing or loading anything."""
 
     def __init__(self):
-        """Initialise les tampons de texte et le compteur de balises ignorées."""
+        """Initialize the text buffers and the ignored tag counter."""
         super().__init__(convert_charrefs=True)
         self.morceaux: list[str] = []
         self._ignorer = 0
 
     def handle_starttag(self, tag, attrs):
-        """Ouvre un bloc, un séparateur de cellules ou une zone ignorée."""
+        """Open a block, a cell separator or an ignored zone."""
         if tag in ("script", "style", "head", "title"):
             self._ignorer += 1
         elif tag == "br" or tag in ("p", "div", "li", "tr", "h1", "h2", "h3", "h4", "blockquote"):
@@ -235,19 +235,19 @@ class _ExtracteurHTML(HTMLParser):
             self.morceaux.append(" ")
 
     def handle_endtag(self, tag):
-        """Ferme un bloc ou une zone ignorée et ajoute les séparateurs de ligne."""
+        """Close a block or an ignored zone and add line separators."""
         if tag in ("script", "style", "head", "title"):
             self._ignorer = max(0, self._ignorer - 1)
         elif tag in ("p", "div", "li", "tr", "h1", "h2", "h3", "h4", "blockquote"):
             self.morceaux.append("\n")
 
     def handle_data(self, data):
-        """Collecte le texte hors des balises ignorées."""
+        """Collect text outside ignored tags."""
         if not self._ignorer:
             self.morceaux.append(data)
 
     def texte(self) -> str:
-        """Assemble le texte collecté et supprime les espaces et lignes vides en trop."""
+        """Assemble the collected text and remove extra spaces and empty lines."""
         texte = "".join(self.morceaux)
         texte = re.sub(r"[ \t]+\n", "\n", texte)
         texte = re.sub(r"\n{3,}", "\n\n", texte)
@@ -255,21 +255,21 @@ class _ExtracteurHTML(HTMLParser):
 
 
 def _html_vers_texte(source: str) -> str:
-    """Convertit un fragment HTML en texte brut, avec un repli par expression régulière."""
+    """Convert an HTML fragment to plain text, with a regular expression fallback."""
     extracteur = _ExtracteurHTML()
     try:
         extracteur.feed(source)
         extracteur.close()
-    except Exception:  # noqa: BLE001 - repli sur un nettoyage HTML simple
+    except Exception:  # noqa: BLE001 - fallback to simple HTML cleanup
         return html.unescape(re.sub(r"<[^>]+>", " ", source))
     return extracteur.texte()
 
 
 def _contenu_partie(partie) -> str:
-    """Décode le contenu texte d'une partie MIME, avec repli sur la charge utile brute."""
+    """Decode the text content of a MIME part, with a fallback to the raw payload."""
     try:
         contenu = partie.get_content()
-    except Exception:  # noqa: BLE001 - on retente avec le payload décodé manuellement
+    except Exception:  # noqa: BLE001 - retry with the manually decoded payload
         contenu = None
     if isinstance(contenu, str):
         return contenu
@@ -284,10 +284,10 @@ def _contenu_partie(partie) -> str:
 
 
 def _entete(msg, nom: str) -> str:
-    """Lit un en-tête MIME et lisse ses espaces, ou renvoie une chaîne vide s'il est absent."""
+    """Read a MIME header and flatten its spaces, or return an empty string if it is absent."""
     try:
         valeur = msg.get(nom)
-    except Exception:  # noqa: BLE001 - en-tête exotique : on l'ignore
+    except Exception:  # noqa: BLE001 - exotic header: ignore it
         return ""
     if valeur is None:
         return ""
@@ -295,13 +295,13 @@ def _entete(msg, nom: str) -> str:
 
 
 def extraire_eml(chemin: str | Path) -> str:
-    """Extrait les en-têtes utiles et le corps texte ou HTML d'un e-mail EML.
+    """Extract the useful headers and the text or HTML body of an EML e-mail.
 
-    Les pièces jointes sont ignorées. Le corps texte est préféré au corps HTML
-    lorsqu'il est présent.
+    Attachments are ignored. The text body is preferred over the HTML body when
+    it is present.
 
-    Lève :
-        ErreurExtraction: Si le fichier est illisible ou ne peut pas être analysé.
+    Raises:
+        ErreurExtraction: If the file is unreadable or cannot be parsed.
     """
     try:
         brut = Path(chemin).read_bytes()
@@ -346,16 +346,16 @@ def extraire_eml(chemin: str | Path) -> str:
 
 
 def extraire_document(chemin: str | Path) -> ResultatExtraction:
-    """Extrait un fichier selon son extension.
+    """Extract a file according to its extension.
 
-    Arguments :
-        chemin: Fichier TXT, DOCX, PDF ou EML à lire localement.
+    Arguments:
+        chemin: TXT, DOCX, PDF or EML file to read locally.
 
-    Retours :
-        Résultat normalisé indiquant le format, le texte et les pages éventuelles.
+    Returns:
+        Normalized result indicating the format, the text and any pages.
 
-    Lève :
-        ErreurExtraction: Si le format n'est pas pris en charge ou si l'extraction échoue.
+    Raises:
+        ErreurExtraction: If the format is not supported or if extraction fails.
     """
     chemin = Path(chemin)
     fmt = format_fichier(chemin)

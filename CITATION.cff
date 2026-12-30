@@ -1,0 +1,19 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it using the metadata below."
+type: software
+title: "Fuitomètre"
+abstract: "Local-first measurement of residual leaks left by a pseudonymization pipeline, with human annotation, Wilson confidence intervals and an aggregated IT/DPO report."
+version: "0.1.0"
+date-released: "2026-12-30"
+license: "Apache-2.0"
+repository-code: "https://github.com/dkd82/fuitometre"
+keywords:
+  - privacy
+  - pseudonymization
+  - data-protection
+  - leak-measurement
+  - local-first
+  - python
+authors:
+  - family-names: "DIOP"
+    given-names: "Daouda"

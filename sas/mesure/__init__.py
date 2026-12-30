@@ -1,8 +1,8 @@
-"""Alias de compatibilité de l'ancien paquet ``sas.mesure``.
+"""Compatibility alias for the old ``sas.mesure`` package.
 
-Toutes les fonctions publiques de Fuitomètre restent importables depuis
-``sas.mesure``. Les sous-modules historiques sont rattachés aux modules
-canoniques pour ne pas dupliquer le code.
+All public functions of Fuitomètre remain importable from
+``sas.mesure``. Historical submodules are attached to the canonical
+modules to avoid duplicating code.
 """
 from __future__ import annotations
 

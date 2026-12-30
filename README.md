@@ -1,30 +1,32 @@
 # Fuitomètre
 
-**La fuite ne se suppose pas, elle se mesure.**
+**Leaks are not assumed, they are measured.**
 
-Fuitomètre mesure, preuves à l'appui, ce qui s'échappe encore d'une chaîne de pseudonymisation, à commencer par le Sas. Le client importe ses documents sur sa machine, une personne relit et annote chaque texte, puis Fuitomètre produit un export JSONL, un rapport agrégé pour la DSI et le DPO, et une commande de purge. **Aucun document ne quitte la machine et aucun appel réseau n'est effectué.**
+Fuitomètre measures, with evidence, what still leaks from a pseudonymization pipeline, starting with the Sas. The client imports documents on their own machine, a person reviews and annotates every text, then Fuitomètre produces a JSONL export, an aggregated report for IT security and the DPO, and a purge command. **No document leaves the machine and no network call is made.**
 
-Le dépôt contient aussi le Sas, la passerelle de pseudonymisation réversible qui sert de moteur et de cas d'usage historique.
+The repository also contains the Sas, the reversible pseudonymization gateway used as the engine and historical use case.
 
-## Démo fictive en une commande
+French documentation: [README.fr.md](README.fr.md), [guide de l'annotateur](GUIDE-ANNOTATEUR.md), [déploiement](DEPLOIEMENT.md). English guides live in [`docs/`](docs/).
+
+## Fictitious demo in one command
 
 ```bash
 python -m fuitometre demo
 ```
 
-La commande génère un corpus strictement fictif (TXT, DOCX, PDF texte, EML et un PDF scanné), l'importe, simule la relecture humaine, écrit l'export et le rapport DSI/DPO dans `demo-fuitometre/`, puis affiche le résultat. Aucun document réel n'est demandé. Un rapport d'exemple est aussi fourni dans [`exemples/fuitometre/rapport-demo-fictif.html`](exemples/fuitometre/rapport-demo-fictif.html).
+The command generates a strictly fictitious corpus (TXT, DOCX, text PDF, EML and a scanned PDF), imports it, simulates human review, writes the export and the IT/DPO report in `demo-fuitometre/`, then prints the result. No real document is requested. A sample report is also provided in [`exemples/fuitometre/rapport-demo-fictif.html`](exemples/fuitometre/rapport-demo-fictif.html).
 
-Pour explorer la page d'annotation sur cette démo :
+To explore the annotation page on this demo:
 
 ```bash
 python -m fuitometre annoter --espace demo-fuitometre
 ```
 
-Pour supprimer la démo : `python -m fuitometre purger --espace demo-fuitometre --oui --tout`.
+To remove the demo: `python -m fuitometre purger --espace demo-fuitometre --oui --tout`.
 
-## Mesurer sur les documents d'un client
+## Measuring on a client's documents
 
-Installation (Python 3.11 à 3.13) :
+Installation (Python 3.11 to 3.13):
 
 ```bash
 python -m venv .venv
@@ -32,108 +34,107 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-Déroulé local, sans aucun appel réseau :
+Local workflow, with no network call:
 
 ```bash
-# 1. Importer un dossier local (TXT, DOCX, PDF avec texte, EML ; sous-dossiers inclus)
-python -m fuitometre importer --source /chemin/documents_client --espace ./espace-fuitometre
+# 1. Import a local folder (TXT, DOCX, PDF with text, EML; subfolders included)
+python -m fuitometre importer --source /path/client_documents --espace ./espace-fuitometre
 
-# 2. Annoter dans la page locale (127.0.0.1 uniquement) : http://127.0.0.1:8765/
+# 2. Annotate in the local page (127.0.0.1 only): http://127.0.0.1:8765/
 python -m fuitometre annoter --espace ./espace-fuitometre
 
-# 3. Exporter pour le banc, puis mesurer avec le banc existant
+# 3. Export for the benchmark, then measure with the existing benchmark
 python -m fuitometre exporter --espace ./espace-fuitometre
 python -m sas.banc --docs ./espace-fuitometre/donnees/export/annotes.jsonl \
   --sortie ./espace-fuitometre/rapports/banc.html
 
-# 4. Rapport agrégé pour la DSI et le DPO (aucune valeur réelle)
+# 4. Aggregated report for IT security and the DPO (no real values)
 python -m fuitometre rapport --espace ./espace-fuitometre
 
-# 5. Tout supprimer à la fin (documents, annotations, exports ; les rapports agrégés restent)
+# 5. Remove everything at the end (documents, annotations, exports; aggregated reports remain)
 python -m fuitometre purger --espace ./espace-fuitometre --oui
 ```
 
-Sous Windows PowerShell, remplacez `./espace-fuitometre` par `.\espace-fuitometre`. Le déroulé est aussi décrit dans le [guide de l'annotateur](GUIDE-ANNOTATEUR.md).
+On Windows PowerShell, replace `./espace-fuitometre` with `.\espace-fuitometre`. The workflow is also described in the [annotator guide](docs/annotator-guide.md).
 
-### Ce que fait chaque étape
+### What each step does
 
-- **Import** : TXT, DOCX (paragraphes et tableaux), PDF contenant du texte et EML (en-têtes et corps texte ou HTML). Les PDF sans texte extractible sont signalés comme probablement scannés (OCR nécessaire) dans la sortie, le manifeste et la page d'annotation ; ils ne sont pas ignorés. Les fichiers vides, illisibles ou de format inconnu sont également signalés. Un corpus fictif est fourni dans `exemples/fuitometre/documents_fictifs/`.
-- **Annotation** : la page impose de relire d'abord **tout le texte brut sans surlignage**, puis de corriger les propositions du Sas. On peut retirer un passage, changer son type ou sélectionner un oubli pour l'ajouter. Un document n'est compté qu'après confirmation explicite de la relecture intégrale ; l'export et le rapport refusent par défaut tant que des documents ne sont pas relus (`--partiel` pour l'assumer).
-- **Export** : une ligne par document, au format attendu par `python -m sas.banc --docs` :
+- **Import**: TXT, DOCX (paragraphs and tables), PDF with text and EML (headers and text or HTML body). PDFs without extractable text are reported as probably scanned (OCR required) in the output, the manifest and the annotation page; they are not silently ignored. Empty, unreadable or unknown files are also reported. A fictitious corpus is provided in `exemples/fuitometre/documents_fictifs/`.
+- **Annotation**: the page requires reading **the entire raw text without highlighting** first, then correcting the Sas proposals. A passage can be removed, retyped or added when the Sas missed it. A document is counted only after explicit confirmation of the full review; export and report refuse by default until all documents are reviewed (`--partiel` to accept partial results).
+- **Export**: one line per document, in the format expected by `python -m sas.banc --docs`:
   `{"id":"doc-0001","texte":"...","format":"TXT","entites":[{"type":"PERSONNE","debut":12,"fin":25}]}`.
-  Les identifiants sont anonymes et les positions sont en caractères, fin exclue. Le JSONL contient les textes réels : il reste dans `donnees/` et la purge le supprime.
-- **Rapport** : `<espace>/rapports/rapport-fuitometre.html` (et son JSON agrégé) contient le taux de fuite avec intervalle de confiance de Wilson à 95 %, les résultats par type de donnée et par format, les indicateurs complémentaires et les limites. Il ne contient **aucune valeur réelle, aucun identifiant de document, aucun nom de fichier ni exemple**. Le rapport du banc pour `--docs` est également sans valeurs réelles.
-- **Purge** : `purger` supprime tout le dossier `donnees/` (documents importés, annotations, exports locaux). `--tout` supprime aussi `rapports/`. Sans `--oui`, la commande demande une confirmation explicite (ou refuse si elle n'est pas interactive). Un export enregistré hors de l'espace de travail doit être supprimé séparément.
+  Identifiers are anonymous and positions are in characters, end excluded. The JSONL contains the real texts: it stays in `donnees/` and is removed by purge.
+- **Report**: `<workspace>/rapports/rapport-fuitometre.html` (and its aggregated JSON) contains the leak rate with a 95% Wilson confidence interval, results by data type and by format, additional indicators and limitations. It contains **no real value, no document identifier, no file name and no example**. The benchmark report for `--docs` also contains no real values.
+- **Purge**: `purger` removes the whole `donnees/` folder (imported documents, annotations, local exports). `--tout` also removes `rapports/`. Without `--oui`, the command asks for explicit confirmation (or refuses when not interactive). An export saved outside the workspace must be deleted separately.
 
-L'outil n'utilise que des ressources locales (aucun CDN, aucune police distante, aucune télémétrie, aucun modèle externe) et la page d'annotation n'écoute que sur `127.0.0.1`. La lecture des PDF s'appuie sur `pypdf`.
+The tool uses local resources only (no CDN, no remote font, no telemetry, no external model) and the annotation page listens on `127.0.0.1` only. PDF reading relies on `pypdf`.
 
-L'ancien point d'entrée `python -m sas.mesure` et les imports `sas.mesure.*` restent disponibles comme alias de compatibilité vers `fuitometre`.
+The legacy entry point `python -m sas.mesure` and the `sas.mesure.*` imports remain available as compatibility aliases to `fuitometre`.
 
-## Site vitrine
+## Static website
 
-Le site `fuitometre.optidata-services.com` est un site statique sans cookie, sans traceur et sans ressource distante. Il vit dans `site/`.
+The website `fuitometre.optidata-services.com` is a static site with no cookie, no tracker and no remote resource. It lives in `site/`.
 
 ```bash
-# Prévisualisation locale
+# Local preview
 python -m http.server 8210 --directory site
-# ou
+# or
 docker compose up -d --build site
 
-# Mise en ligne : voir le guide pas à pas
-cat DEPLOIEMENT.md
+# Deployment: see the step-by-step guide
+cat docs/deployment.md
 ```
 
-Le guide de déploiement couvre la création du dépôt Git, l'enregistrement DNS, le déploiement VPS derrière Nginx et l'activation de HTTPS avec Certbot. L'image Open Graph est dans `site/assets/og-image.png`, le guide annotateur PDF dans `site/assets/guide-annotateur.pdf`, et le rapport d'exemple dans `site/assets/rapport-demo-fictif.html`.
+The deployment guide covers Git repository setup, DNS, VPS deployment behind Nginx and HTTPS activation with Certbot. The Open Graph image is in `site/assets/og-image.png`, the one-page annotator guide PDF in `site/assets/guide-annotateur.pdf`, and the sample report in `site/assets/rapport-demo-fictif.html`.
 
-## Identité
+## Identity
 
-- Baseline : « La fuite ne se suppose pas, elle se mesure. »
-- Logo et palette : [`assets/identite/`](assets/identite/), règles d'usage dans [`BRAND.md`](assets/identite/BRAND.md).
-- Signature visuelle : une jauge dans une chambre de Sas, vert profond, menthe et ambre.
+- Tagline: « La fuite ne se suppose pas, elle se mesure. » (Leaks are not assumed, they are measured.)
+- Logo and palette: [`assets/identite/`](assets/identite/), usage rules in [`BRAND.md`](assets/identite/BRAND.md).
+- Visual signature: a gauge inside a Sas chamber, deep green, mint and amber.
 
-## Organisation du dépôt
+## Repository layout
 
 ```
-fuitometre/        outil canonique : import, annotation, export, rapport, purge, démo
-sas/               moteur Sas et alias de compatibilité sas.mesure
-site/              site vitrine statique, sans cookie ni ressource distante
-deploy/            configuration Nginx pour fuitometre.optidata-services.com
-assets/identite/   logo, palette et captures de l'outil
-exemples/          documents fictifs fournis et rapport d'exemple
-scripts/           génération des exemples, du guide PDF et de l'image Open Graph
-tests/             tests de bout en bout sur documents fictifs
+fuitometre/        canonical tool: import, annotation, export, report, purge, demo
+sas/               Sas engine and sas.mesure compatibility aliases
+site/              static showcase website, no cookie or remote resource
+deploy/            Nginx configuration for fuitometre.optidata-services.com
+assets/identite/   logo, palette and screenshots of the tool
+exemples/          provided fictitious documents and sample report
+scripts/           generation of the examples, PDF guide and Open Graph image
+docs/              English documentation (method, annotator guide, deployment)
+tests/             end-to-end tests on fictitious documents
 ```
 
-Chaque module Python commence par un docstring décrivant son rôle. Les classes
-et fonctions publiques documentent leurs arguments, leurs retours et les erreurs
-qu'elles peuvent lever, à la manière de la bibliothèque Valora.
+Every Python module starts with a docstring describing its purpose. Public classes and functions document their arguments, return values and exceptions, following the Valora library style. The product UI, reports and client-facing guides remain in French.
 
-## Banc historique du Sas
+## Historical Sas benchmark
 
 ```bash
-python -m sas.banc                       # documents RH fictifs
-python -m sas.banc --docs annotes.jsonl  # documents annotés
+python -m sas.banc                       # fictitious HR documents
+python -m sas.banc --docs annotes.jsonl  # annotated documents
 ```
 
-Format, une ligne par document (positions en caractères, fin exclue) :
+Format, one line per document (positions in characters, end excluded):
 
 ```json
 {"id": "1", "texte": "Bonjour Nadia", "entites": [{"type": "PERSONNE", "debut": 8, "fin": 13}]}
 ```
 
-Le jeu `controle_2` a été écrit avant les corrections de la 0.2. Ses erreurs ont été lues depuis : la prochaine version devra être mesurée sur un nouveau jeu.
+The `controle_2` dataset was written before the 0.2 fixes. Its errors have since been read: the next version must be measured on a new dataset.
 
-## La passerelle Sas
+## The Sas gateway
 
-### Lancer la démo
+### Run the demo
 
 ```bash
 docker compose up --build
 ```
 
-Ouvrez http://localhost:8400. Sans LLM configuré, les réponses sont simulées et la démo fonctionne hors ligne.
+Open http://localhost:8400. Without a configured LLM, responses are simulated and the demo works offline.
 
-Sans Docker (Python 3.11 à 3.13) :
+Without Docker (Python 3.11 to 3.13):
 
 ```bash
 python -m venv .venv && . .venv/bin/activate
@@ -141,11 +142,11 @@ pip install -r requirements.txt
 SAS_DEMO=1 uvicorn sas.passerelle:app --port 8400
 ```
 
-Sous Windows PowerShell : `.venv\Scripts\Activate.ps1`, puis `$env:SAS_DEMO="1"; uvicorn sas.passerelle:app --port 8400`.
+On Windows PowerShell: `.venv\Scripts\Activate.ps1`, then `$env:SAS_DEMO="1"; uvicorn sas.passerelle:app --port 8400`.
 
-### Brancher un LLM
+### Connect an LLM
 
-Tout serveur compatible avec l'API OpenAI convient (vLLM, Ollama, LiteLLM, Mistral...). Dans un fichier `.env` :
+Any server compatible with the OpenAI API works (vLLM, Ollama, LiteLLM, Mistral...). In a `.env` file:
 
 ```bash
 SAS_UPSTREAM_URL=http://host.docker.internal:11434/v1
@@ -154,58 +155,62 @@ SAS_UPSTREAM_KEY=
 SAS_API_KEY=une-cle-longue-de-votre-choix
 ```
 
-`SAS_API_KEY` protège l'accès au Sas. La page de démo n'envoie pas de clé : laissez ce champ vide pour l'utiliser.
+`SAS_API_KEY` protects access to the Sas. The demo page sends no key: leave this field empty to use it.
 
-Dans le code de votre application, seule l'adresse change :
+In your application code, only the address changes:
 
 ```python
 client = OpenAI(base_url="http://localhost:8400/v1", api_key="une-cle-longue-de-votre-choix")
 ```
 
-### Valider les mots douteux
+### Review doubtful words
 
-Le Sas signale les mots restés en clair qui pourraient être des noms. Avec `SAS_STRICT=1` (activé dans `compose.yaml`), la requête est retenue avec une erreur 422 qui liste ces mots. L'application la renvoie ensuite avec l'un de ces champs, que le Sas retire avant l'envoi au LLM :
+The Sas reports words left in clear text that could be names. With `SAS_STRICT=1` (enabled in `compose.yaml`), the request is held with a 422 error listing those words. The application then sends it again with one of these fields, which the Sas removes before sending to the LLM:
 
 ```json
 {"sas_masquer": ["perle"], "sas_accepter_doutes": true}
 ```
 
-Avec `SAS_STRICT=0`, la requête part et l'en-tête `X-Sas-Doutes` donne le nombre de mots douteux.
+With `SAS_STRICT=0`, the request is sent and the `X-Sas-Doutes` header gives the number of doubtful words.
 
-### Comportement de la passerelle
+### Gateway behavior
 
-- La table de correspondance existe en mémoire le temps de la requête. Rien n'est écrit sur disque.
-- Le journal contient des comptes par type, jamais de valeurs.
-- Images, fichiers, `response_format` et contenus inconnus sont refusés plutôt que transmis sans masquage.
-- Les champs `user` et `metadata` sont retirés.
-- Si un format vérifiable (IBAN, NIR, email, téléphone) subsiste après masquage, la requête est bloquée.
+- The mapping table lives in memory for the duration of the request. Nothing is written to disk.
+- The log contains counts per type, never values.
+- Images, files, `response_format` and unknown content are refused rather than forwarded unmasked.
+- The `user` and `metadata` fields are removed.
+- If a verifiable format (IBAN, NIR, email, phone) remains after masking, the request is blocked.
 
-### Limites de la passerelle
+### Gateway limitations
 
-- C'est de la pseudonymisation, pas de l'anonymisation : le RGPD continue de s'appliquer.
-- Les données indirectes (salaire, santé, fonction rare) ne sont pas masquées.
-- Des noms échappent au détecteur. Le contrôle final ne sait pas les repérer.
-- Dans les outils, seules les descriptions sont masquées. N'écrivez pas de données personnelles dans les noms de champs.
-- Pas encore de comptes utilisateurs, de HTTPS, d'audit de sécurité ni de test de charge.
+- This is pseudonymization, not anonymization: GDPR still applies.
+- Indirect data (salary, health, rare job title) is not masked.
+- Some names escape the detector. The final check cannot spot them.
+- In tools, only descriptions are masked. Do not put personal data in field names.
+- No user accounts, HTTPS, security audit or load test yet.
 
-### Adapter à un secteur
+### Adapt to a sector
 
-Copiez `sas/packs/rh.yaml`, changez le dictionnaire et les motifs, puis lancez avec `SAS_PACK=nom_du_fichier`.
+Copy `sas/packs/rh.yaml`, change the dictionary and patterns, then run with `SAS_PACK=filename`.
 
 ## Tests
 
 ```bash
 pip install pytest ruff
 python -m pytest
-ruff check fuitometre sas/mesure tests
+ruff check fuitometre sas/mesure tests scripts
 ```
 
-## Choix du modèle
+## Model choice
 
-Le grand modèle spaCy (`fr_core_news_lg`) a été comparé au moyen (`md`) avec les règles de la 0.1. Il laissait fuir 73 documents sur 400 contre 28 sur l'ancien jeu de contrôle, et presque autant sur les formats difficiles (311 contre 316). Le moyen est donc conservé. GLiNER n'a pas été testé.
+The large spaCy model (`fr_core_news_lg`) was compared with the medium one (`md`) using the 0.1 rules. It leaked 73 documents out of 400 versus 28 on the old control set, and almost as many on difficult formats (311 versus 316). The medium model is therefore kept. GLiNER was not tested.
 
-## Licences
+## Licenses
 
-Prénoms : Faker (MIT). Fréquences : wordfreq (code Apache 2.0, données CC BY-SA 4.0).
+The project is released under the [Apache License 2.0](LICENSE). First names: Faker (MIT). Frequencies: wordfreq (Apache 2.0 code, CC BY-SA 4.0 data).
 
-Vérifiez les licences des dépendances avant diffusion, en particulier celle du modèle spaCy `fr_core_news_md` (LGPL-LR).
+Check dependency licenses before distribution, especially the spaCy model `fr_core_news_md` (LGPL-LR).
+
+## Contributing and security
+
+See [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md) and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md). For citation metadata, see [CITATION.cff](CITATION.cff). Changes are tracked in [CHANGELOG.md](CHANGELOG.md).

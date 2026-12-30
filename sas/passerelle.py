@@ -1,15 +1,15 @@
-"""Passerelle compatible avec l'API OpenAI : masque à l'aller, restaure au retour.
+"""OpenAI API-compatible gateway: masks outbound, restores inbound.
 
-Les requêtes ``/v1/chat/completions`` sont masquées avant d'être relayées vers un
-serveur compatible OpenAI, puis les jetons sont restaurés dans la réponse ou dans
-le flux. Tout contenu que le Sas ne sait pas masquer est refusé plutôt que
-transmis tel quel. La table de correspondance reste en mémoire le temps de la
-requête ; le journal ne contient que des comptes par type.
+``/v1/chat/completions`` requests are masked before being relayed to an
+OpenAI-compatible server, then the tokens are restored in the response or in
+the stream. Any content that Sas cannot mask is refused rather than
+transmitted as is. The mapping table stays in memory for the duration of the
+request; the log contains only counts by type.
 
-Variables d'environnement principales : ``SAS_UPSTREAM_URL``, ``SAS_MODEL``,
-``SAS_UPSTREAM_KEY``, ``SAS_API_KEY``, ``SAS_STRICT``, ``SAS_DEMO`` et
-``SAS_PACK``. Sans ``SAS_UPSTREAM_URL``, un LLM simulé répond localement pour
-la démonstration.
+Main environment variables: ``SAS_UPSTREAM_URL``, ``SAS_MODEL``,
+``SAS_UPSTREAM_KEY``, ``SAS_API_KEY``, ``SAS_STRICT``, ``SAS_DEMO`` and
+``SAS_PACK``. Without ``SAS_UPSTREAM_URL``, a simulated LLM responds locally
+for the demonstration.
 """
 from __future__ import annotations
 
@@ -34,15 +34,15 @@ journal = logging.getLogger("sas")
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
 logging.getLogger("httpx").setLevel(logging.WARNING)
 
-AMONT = os.getenv("SAS_UPSTREAM_URL", "").rstrip("/")  # ex. http://vllm:8000/v1
+AMONT = os.getenv("SAS_UPSTREAM_URL", "").rstrip("/")  # e.g. http://vllm:8000/v1
 CLE_AMONT = os.getenv("SAS_UPSTREAM_KEY", "")
 MODELE = os.getenv("SAS_MODEL", "")
 CLE_SAS = os.getenv("SAS_API_KEY", "")
-STRICT = os.getenv("SAS_STRICT", "0") == "1"  # refuse d'envoyer tant qu'un mot est douteux
+STRICT = os.getenv("SAS_STRICT", "0") == "1"  # refuses to send while any word is doubtful
 DEMO = os.getenv("SAS_DEMO", "0") == "1"
 TAILLE_MAX = int(os.getenv("SAS_MAX_BYTES", "1000000"))
 
-# Seuls ces champs partent vers le LLM. « user », « metadata », etc. sont retirés.
+# Only these fields are sent to the LLM. "user", "metadata", etc. are removed.
 CHAMPS = {"model", "temperature", "top_p", "max_tokens", "max_completion_tokens", "stream", "seed", "n",
           "presence_penalty", "frequency_penalty", "tool_choice", "parallel_tool_calls", "reasoning_effort"}
 CONSIGNE = ("Le texte contient des repères entre crochets, comme [PERSONNE_1] ou [IBAN_1], qui remplacent des données "
@@ -55,13 +55,13 @@ http = httpx.AsyncClient(timeout=httpx.Timeout(180, connect=10))
 
 
 def verifie_cle(req: Request):
-    """Contrôle la clé d'accès au Sas lorsqu'une clé est configurée."""
+    """Checks access to Sas when a key is configured."""
     if CLE_SAS and not hmac.compare_digest(req.headers.get("authorization", "").encode(), f"Bearer {CLE_SAS}".encode()):
         raise HTTPException(401, "Clé du Sas absente ou incorrecte.")
 
 
 async def lit_corps(req: Request) -> dict:
-    """Lit un corps JSON borné par ``SAS_MAX_BYTES`` et vérifie qu'il s'agit d'un objet."""
+    """Reads a JSON body bounded by ``SAS_MAX_BYTES`` and checks that it is an object."""
     brut = b""
     async for bloc in req.stream():
         brut += bloc
@@ -77,19 +77,19 @@ async def lit_corps(req: Request) -> dict:
 
 
 def prepare(corps: dict, termes: list[str] = ()) -> tuple[dict, Coffre, list[str]]:
-    """Construit la requête masquée. Tout contenu non pris en charge est refusé, jamais transmis tel quel.
+    """Builds the masked request. Any unsupported content is refused, never transmitted as is.
 
-    Arguments :
-        corps: Requête OpenAI brute reçue du client.
-        termes: Termes supplémentaires à masquer partout dans la requête.
+    Arguments:
+        corps: Raw OpenAI request received from the client.
+        termes: Additional terms to mask everywhere in the request.
 
-    Retours :
-        Requête prête à envoyer au modèle, coffre de restauration et liste des
-        mots restés en clair qui pourraient être des noms.
+    Returns:
+        Request ready to send to the model, restoration vault, and list of
+        words left in clear that could be names.
 
-    Lève :
-        HTTPException: Si le format, un rôle ou un contenu n'est pas pris en charge.
-        FuiteDetectee: Si un format à clé vérifiable subsiste après masquage.
+    Raises:
+        HTTPException: If the format, a role, or a content is not supported.
+        FuiteDetectee: If a verifiable-key format remains after masking.
     """
     messages = corps.get("messages")
     if not isinstance(messages, list) or not messages:
@@ -98,10 +98,10 @@ def prepare(corps: dict, termes: list[str] = ()) -> tuple[dict, Coffre, list[str
         if corps.get(champ):
             raise HTTPException(422, f"« {champ} » n'est pas encore pris en charge par le Sas.")
     textes: list[str] = []
-    poses = []  # (objet, clé) où remettre chaque texte masqué
+    poses = []  # (object, key) where to put each masked text back
 
     def note(objet, cle):
-        """Ajoute un texte à masquer et mémorise l'endroit où le réécrire."""
+        """Adds a text to mask and records the place where to write it back."""
         if not isinstance(objet[cle], str):
             raise HTTPException(422, "Contenu non textuel refusé.")
         textes.append(objet[cle])
@@ -135,7 +135,7 @@ def prepare(corps: dict, termes: list[str] = ()) -> tuple[dict, Coffre, list[str
         propres.append(neuf)
 
     def descriptions(o):
-        """Parcourt les outils pour collecter les descriptions à masquer."""
+        """Traverses the tools to collect the descriptions to mask."""
         if isinstance(o, dict):
             for k, v in o.items():
                 if k == "description" and isinstance(v, str):
@@ -156,7 +156,7 @@ def prepare(corps: dict, termes: list[str] = ()) -> tuple[dict, Coffre, list[str
     for (objet, cle), masque in zip(poses, masques):
         objet[cle] = masque
     doutes = detecteur.doutes("\n".join(masques))
-    # Les noms de champs et d'outils ne sont pas masqués : on contrôle donc la requête entière.
+    # Field and tool names are not masked: we therefore check the whole request.
     coffre.controle([json.dumps([propres, sortie.get("tools")], ensure_ascii=False)])
     if propres[0]["role"] == "system" and isinstance(propres[0]["content"], str):
         propres[0]["content"] = CONSIGNE + "\n\n" + propres[0]["content"]
@@ -169,14 +169,14 @@ def prepare(corps: dict, termes: list[str] = ()) -> tuple[dict, Coffre, list[str
 
 
 def bilan(coffre: Coffre) -> dict:
-    """Compte les jetons produits par type, sans jamais exposer les valeurs."""
+    """Counts the tokens produced by type, without ever exposing the values."""
     return dict(Counter(re.sub(r"_\d.*", "", j[1:-1]) for j in coffre.valeur_de))
 
 
-# --- LLM simulé : sert à la démo sans réseau, clairement signalé comme tel ---
+# --- Simulated LLM: used for the offline demo, clearly marked as such ---
 
 def reponse_simulee(requete: dict) -> str:
-    """Fabrique une réponse simulée qui cite les jetons reçus, pour la démonstration hors ligne."""
+    """Builds a simulated response quoting the received tokens, for the offline demonstration."""
     texte = "\n".join(m["content"] for m in requete["messages"] if m["role"] == "user" and isinstance(m["content"], str))
     jetons = list(dict.fromkeys(re.findall(r"\[[A-Z_]+_\d+(?:_[A-Z0-9]+)*\]", texte)))
     pers = [j for j in jetons if re.fullmatch(r"\[PERSONNE_\d+\]", j)]
@@ -194,13 +194,13 @@ def reponse_simulee(requete: dict) -> str:
 
 
 def _bloc_simule(contenu: str) -> dict:
-    """Met une réponse simulée au format d'un bloc ``chat.completion``."""
+    """Puts a simulated response in the format of a ``chat.completion`` block."""
     return {"id": "simule", "object": "chat.completion", "created": int(time.time()), "model": "llm-simule",
             "choices": [{"index": 0, "message": {"role": "assistant", "content": contenu}, "finish_reason": "stop"}]}
 
 
 async def appelle(requete: dict) -> dict:
-    """Envoie une requête masquée au LLM configuré, ou renvoie une réponse simulée."""
+    """Sends a masked request to the configured LLM, or returns a simulated response."""
     if not AMONT:
         return _bloc_simule(reponse_simulee(requete))
     try:
@@ -213,12 +213,12 @@ async def appelle(requete: dict) -> dict:
 
 
 def entetes() -> dict:
-    """Construit les en-têtes d'authentification vers le LLM amont."""
+    """Builds the authentication headers for the upstream LLM."""
     return {"Authorization": f"Bearer {CLE_AMONT}"} if CLE_AMONT else {}
 
 
 def restaure_message(coffre: Coffre, message: dict):
-    """Restaure le contenu textuel et les arguments d'outils d'un message du LLM."""
+    """Restores the text content and tool arguments of an LLM message."""
     for k in ("content", "refusal", "reasoning_content"):
         if isinstance(message.get(k), str):
             message[k] = coffre.restaure(message[k])
@@ -227,23 +227,23 @@ def restaure_message(coffre: Coffre, message: dict):
 
 
 async def flux(requete: dict, coffre: Coffre):
-    """Relaie la réponse au fil de l'eau en restaurant les jetons.
+    """Relays the response as it streams, restoring the tokens.
 
-    Un tampon par choix et par canal conserve les jetons coupés entre deux
-    morceaux du flux jusqu'à leur fermeture.
+    One buffer per choice and per channel keeps tokens split between two
+    stream chunks until they are closed.
     """
     tampons: dict[tuple, RestaurationFlux] = {}
 
     def passe(cle, morceau, json_=False):
-        """Pousse un morceau dans le tampon de restauration correspondant."""
+        """Pushes a chunk into the corresponding restoration buffer."""
         return tampons.setdefault(cle, RestaurationFlux(coffre, json_)).ajoute(morceau)
 
     def evenement(o):
-        """Formate un objet en événement ``data:`` de type SSE."""
+        """Formats an object as an SSE ``data:`` event."""
         return f"data: {json.dumps(o, ensure_ascii=False)}\n\n"
 
     def vide(i, modele):
-        """Libère ce qui restait en attente pour le choix i."""
+        """Flushes what remained pending for choice i."""
         delta = {}
         for cle in [c for c in tampons if c[0] == i]:
             reste = tampons.pop(cle).termine()
@@ -254,7 +254,7 @@ async def flux(requete: dict, coffre: Coffre):
         return evenement({**modele, "choices": [{"index": i, "delta": delta, "finish_reason": None}]}) if delta else ""
 
     async def lignes():
-        """Produit les lignes de données du flux, simulées ou relayées depuis l'amont."""
+        """Produces the stream data lines, simulated or relayed from upstream."""
         if not AMONT:
             texte = reponse_simulee(requete)
             for i in range(0, len(texte), 7):
@@ -297,7 +297,7 @@ async def flux(requete: dict, coffre: Coffre):
 
 
 async def masque_requete(corps: dict, termes: list[str] = ()):
-    """Masque une requête hors de la boucle asynchrone et journalise uniquement des comptes."""
+    """Masks a request outside the async loop and logs only counts."""
     debut = time.perf_counter()
     try:
         requete, coffre, doutes = await asyncio.to_thread(prepare, corps, termes)
@@ -307,13 +307,13 @@ async def masque_requete(corps: dict, termes: list[str] = ()):
     except (KeyError, TypeError, AttributeError):
         raise HTTPException(400, "Structure de message invalide.")
     ms = round((time.perf_counter() - debut) * 1000)
-    journal.info("masquage %s ms, %s, %s mot(s) douteux", ms, bilan(coffre), len(doutes))  # des comptes, jamais de valeurs
+    journal.info("masquage %s ms, %s, %s mot(s) douteux", ms, bilan(coffre), len(doutes))  # counts only, never values
     return requete, coffre, ms, doutes
 
 
 @app.post("/v1/chat/completions")
 async def completions(req: Request):
-    """Route compatible OpenAI : masque la requête, interroge le LLM et restaure la réponse."""
+    """OpenAI-compatible route: masks the request, queries the LLM, and restores the response."""
     verifie_cle(req)
     corps = await lit_corps(req)
     termes, accepte = corps.pop("sas_masquer", None) or [], corps.pop("sas_accepter_doutes", False) is True
@@ -334,21 +334,21 @@ async def completions(req: Request):
 
 @app.get("/sante")
 def sante():
-    """Indique l'état du Sas, le pack actif et si le LLM est configuré ou simulé."""
+    """Indicates the state of Sas, the active pack, and whether the LLM is configured or simulated."""
     return {"etat": "ok", "pack": detecteur.pack, "detection": detecteur.mode, "llm": "configuré" if AMONT else "simulé"}
 
 
 if DEMO:
     @app.get("/")
     def page():
-        """Sert la page de démonstration interactive du Sas."""
+        """Serves the interactive demonstration page of Sas."""
         return FileResponse(Path(__file__).parent / "static" / "demo.html")
 
     @app.post("/demo/passage")
     async def passage(req: Request):
-        """Montre chaque étape du masquage et de la restauration.
+        """Shows each step of masking and restoration.
 
-        Cette route expose les données intermédiaires : elle est réservée à la démonstration.
+        This route exposes intermediate data: it is reserved for the demonstration.
         """
         verifie_cle(req)
         corps = await lit_corps(req)
@@ -359,7 +359,7 @@ if DEMO:
         commun = {"envoye": requete["messages"][-1]["content"], "ms": ms, "table": coffre.valeur_de, "bilan": bilan(coffre),
                   "doutes": doutes, "llm": "LLM connecté" if AMONT else "LLM simulé"}
         if doutes and corps.get("accepter") is not True:
-            return {**commun, "retenu": True}  # rien n'est parti
+            return {**commun, "retenu": True}  # nothing was sent
         rep = await appelle(requete)
         brut = rep["choices"][0]["message"].get("content") or ""
         return {**commun, "retenu": False, "brut": brut, "restaure": coffre.restaure(brut)}

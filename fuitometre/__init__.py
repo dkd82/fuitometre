@@ -1,15 +1,15 @@
-"""Mesure locale des fuites résiduelles d'une chaîne de pseudonymisation.
+"""Local measurement of residual leaks in a pseudonymization pipeline.
 
-Fuitomètre importe un dossier de documents, fait relire et annoter chaque texte
-par une personne, puis mesure ce que le Sas laisse encore passer. Toutes les
-données réelles restent sur la machine du client : l'outil n'effectue aucun appel
-réseau et le rapport remis à la DSI et au DPO ne contient que des agrégats.
+Fuitomètre imports a folder of documents, has each text reviewed and annotated
+by a person, then measures what the Sas still lets through. All real data stays
+on the client machine: the tool makes no network call and the report delivered
+to the IT department and the DPO contains only aggregates.
 
-Le parcours complet est décrit dans :mod:`fuitometre.espace`,
-:mod:`fuitometre.extraction`, :mod:`fuitometre.rapport` et
-:mod:`fuitometre.cli`. Le paquet ``sas.mesure`` reste un alias de compatibilité.
+The full workflow is described in :mod:`fuitometre.espace`,
+:mod:`fuitometre.extraction`, :mod:`fuitometre.rapport` and
+:mod:`fuitometre.cli`. The ``sas.mesure`` package remains a compatibility alias.
 
-Exemple :
+Example:
     >>> from fuitometre import importer_dossier, generer_rapport
     >>> manifeste = importer_dossier("documents_client", "espace-fuitometre")
     >>> rapport = generer_rapport("espace-fuitometre")
@@ -68,13 +68,13 @@ __all__ = [
 
 
 def creer_app(espace):
-    """Construit l'application locale d'annotation sans importer FastAPI au chargement.
+    """Build the local annotation application without importing FastAPI at load time.
 
-    Arguments :
-        espace: Dossier de travail contenant les documents importés et leurs annotations.
+    Arguments:
+        espace: Workspace folder containing the imported documents and their annotations.
 
-    Retours :
-        Application FastAPI servant la page locale sur la boucle locale uniquement.
+    Returns:
+        FastAPI application serving the local page on the loopback interface only.
     """
     from .web import creer_app as _creer_app
 

@@ -1,8 +1,8 @@
-"""Génération de documents strictement fictifs pour la démo et les tests.
+"""Generation of strictly fictitious documents for the demo and the tests.
 
-Les fichiers produits contiennent des identités et des coordonnées inventées
-(domaines ``.test``, adresses d'exemple) et servent uniquement à vérifier le
-parcours complet sans jamais manipuler de données réelles.
+The produced files contain invented identities and contact details (``.test``
+domains, example addresses) and are used only to check the complete workflow
+without ever handling real data.
 """
 from __future__ import annotations
 
@@ -15,13 +15,13 @@ from xml.sax.saxutils import escape
 
 
 def pdf_avec_texte(lignes: list[str]) -> bytes:
-    """Construit un petit PDF texte valide, sans dépendance externe.
+    """Build a small valid text PDF, without external dependency.
 
-    Arguments :
-        lignes: Lignes de texte à écrire sur une seule page.
+    Arguments:
+        lignes: Lines of text to write on a single page.
 
-    Retours :
-        Contenu binaire du fichier PDF.
+    Returns:
+        Binary content of the PDF file.
     """
     contenu = ["BT", "/F1 12 Tf", "72 760 Td", "16 TL"]
     for ligne in lignes:
@@ -57,10 +57,10 @@ def pdf_avec_texte(lignes: list[str]) -> bytes:
 
 
 def pdf_sans_texte() -> bytes:
-    """Construit un PDF d'une page blanche, sans aucun texte extractible.
+    """Build a single-page blank PDF, without any extractable text.
 
-    Retours :
-        Contenu binaire d'un PDF destiné à être signalé comme probablement scanné.
+    Returns:
+        Binary content of a PDF intended to be flagged as probably scanned.
     """
     objets = [
         b"<< /Type /Catalog /Pages 2 0 R >>",
@@ -85,18 +85,18 @@ def pdf_sans_texte() -> bytes:
 
 
 def document_docx(paragraphes: list[str], tableau: list[list[str]]) -> bytes:
-    """Assemble un DOCX minimal lisible par Word et par l'extracteur local.
+    """Assemble a minimal DOCX readable by Word and by the local extractor.
 
-    Arguments :
-        paragraphes: Paragraphes écrits avant le tableau.
-        tableau: Lignes du tableau, chacune composée de ses cellules.
+    Arguments:
+        paragraphes: Paragraphs written before the table.
+        tableau: Rows of the table, each made of its cells.
 
-    Retours :
-        Contenu binaire de l'archive DOCX.
+    Returns:
+        Binary content of the DOCX archive.
     """
 
     def para(texte: str) -> str:
-        """Transforme un texte en paragraphe WordprocessingML."""
+        """Turn a text into a WordprocessingML paragraph."""
         return f"<w:p><w:r><w:t xml:space=\"preserve\">{escape(texte)}</w:t></w:r></w:p>"
 
     corps = "".join(para(p) for p in paragraphes)
@@ -133,10 +133,10 @@ def document_docx(paragraphes: list[str], tableau: list[list[str]]) -> bytes:
 
 
 def email_fictif() -> bytes:
-    """Construit un e-mail EML fictif en texte brut et en HTML.
+    """Build a fictitious EML e-mail in plain text and in HTML.
 
-    Retours :
-        Message MIME complet avec en-têtes, corps texte et alternative HTML.
+    Returns:
+        Complete MIME message with headers, text body and HTML alternative.
     """
     msg = EmailMessage()
     msg["From"] = "Camille Durand <camille.durand@exemple.test>"
@@ -160,15 +160,15 @@ def email_fictif() -> bytes:
 
 
 def generer_documents_fictifs(destination: str | Path) -> Path:
-    """Écrit un corpus fictif complet (TXT, DOCX, PDF texte, EML et PDF scanné).
+    """Write a complete fictitious corpus (TXT, DOCX, text PDF, EML and scanned PDF).
 
-    Le dossier de destination est recréé à chaque appel.
+    The destination folder is recreated on each call.
 
-    Arguments :
-        destination: Dossier dans lequel écrire les exemples.
+    Arguments:
+        destination: Folder in which to write the examples.
 
-    Retours :
-        Chemin du dossier créé.
+    Returns:
+        Path of the created folder.
     """
     sortie = Path(destination)
     if sortie.exists():

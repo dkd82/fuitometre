@@ -1,12 +1,12 @@
-"""Coffre : table de correspondance d'une seule requête, gardée en mémoire puis jetée.
+"""Vault: single-request mapping table, kept in memory and then discarded.
 
-Le coffre attribue des jetons stables (par exemple ``[PERSONNE_1]``) aux valeurs
-détectées, remplace ces valeurs dans les textes envoyés au modèle, puis restaure
-les valeurs d'origine dans la réponse. Deux passages contrôlent que rien ne
-subsiste : propagation d'une valeur connue aux autres messages et vérification
-finale des formats à clé vérifiable.
+The vault assigns stable tokens (for example ``[PERSONNE_1]``) to detected
+values, replaces those values in the texts sent to the model, then restores
+the original values in the response. Two passes check that nothing remains:
+propagation of a known value to the other messages and a final check of
+verifiable-key formats.
 
-Exemple :
+Example:
     >>> coffre = Coffre(Detecteur("rh"))
     >>> masque = coffre.masque(["Bonjour Marie Dupont"])[0]
     >>> coffre.restaure(masque) == "Bonjour Marie Dupont"
@@ -19,56 +19,56 @@ import re
 
 from .detection import Detecteur, Entite
 
-# Tolère les petites déformations des LLM : [personne 1], [ PERSONNE-1 ], **[PERSONNE\_1]**
+# Tolerates minor LLM deformations: [personne 1], [ PERSONNE-1 ], **[PERSONNE\_1]**
 JETON = re.compile(r"\[\s*([A-Za-zÀ-ÿ]+(?:(?:\\?_|[\s\-])[A-Za-zÀ-ÿ]+)*)\s*(?:\\?_|[\s\-])\s*(\d+)((?:(?:\\?_|[\s\-])(?:NOM|PRENOM|PRÉNOM|V\d+))*)\s*\]", re.I)
 LONGUEUR_MAX = 60
 
 
 class FuiteDetectee(Exception):
-    """Une donnée d'origine subsiste dans le texte masqué : rien ne doit partir."""
+    """An original value remains in the masked text: nothing must be sent."""
 
     def __init__(self, types):
-        """Mémorise les types de données encore visibles dans le texte masqué."""
+        """Records the data types still visible in the masked text."""
         self.types = sorted(types)
         super().__init__(", ".join(self.types))
 
 
 def _canon(m: re.Match) -> str:
-    """Normalise un jeton reconnu : casse, séparateurs et suffixe ``PRENOM``/``NOM``."""
+    """Normalizes a recognized token: case, separators, and ``PRENOM``/``NOM`` suffix."""
     base = re.sub(r"\\?_|[\s\-]+", "_", m.group(1)).upper()
     suffixe = re.sub(r"\\?_|[\s\-]+", "_", m.group(3)).upper().replace("É", "E")
     return f"[{base}_{int(m.group(2))}{suffixe}]"
 
 
 class Coffre:
-    """Table de correspondance réversible valable pour une seule requête.
+    """Reversible mapping table valid for a single request.
 
-    Arguments :
-        detecteur: Détecteur chargé de repérer les données à masquer.
-        termes: Termes supplémentaires à masquer où ils apparaissent.
+    Arguments:
+        detecteur: Detector responsible for locating the data to mask.
+        termes: Additional terms to mask wherever they appear.
     """
 
     def __init__(self, detecteur: Detecteur, termes: list[str] = ()):
-        """Prépare les compteurs, les réserves de jetons et le motif des termes imposés."""
+        """Prepares the counters, token reserves, and pattern for imposed terms."""
         self.det = detecteur
         propres = sorted({t.strip() for t in termes if t.strip()}, key=len, reverse=True)
         self.termes = re.compile(rf"(?<!\w)(?:{'|'.join(map(re.escape, propres))})(?!\w)", re.I) if propres else None
         self.jeton_de: dict[tuple[str, str], str] = {}
         self.valeur_de: dict[str, str] = {}
         self.compteurs: dict[str, int] = {}
-        self.personnes: list[tuple[int, list[str]]] = []  # (numéro, mots du nom)
+        self.personnes: list[tuple[int, list[str]]] = []  # (number, name words)
         self.reserves: set[str] = set()
 
-    # --- attribution des jetons ---
+    # --- token assignment ---
     def _numero(self, typ: str) -> int:
-        """Renvoie le prochain numéro libre pour un type de jeton donné."""
+        """Returns the next free number for a given token type."""
         while True:
             self.compteurs[typ] = n = self.compteurs.get(typ, 0) + 1
             if f"[{typ}_{n}]" not in self.reserves:
                 return n
 
     def _enregistre(self, typ: str, valeur: str, jeton: str) -> str:
-        """Associe une valeur à un jeton en évitant les collisions avec le texte source."""
+        """Associates a value with a token while avoiding collisions with the source text."""
         libre, v = jeton, 2
         while libre in self.valeur_de or libre in self.reserves:
             libre = f"{jeton[:-1]}_V{v}]"
@@ -78,13 +78,13 @@ class Coffre:
         return libre
 
     def _jeton(self, typ: str, valeur: str) -> str:
-        """Renvoie le jeton d'une valeur, en rattachant les noms seuls aux personnes connues."""
+        """Returns the token for a value, attaching bare names to known persons."""
         if (typ, valeur) in self.jeton_de:
             return self.jeton_de[typ, valeur]
         if typ != "PERSONNE":
             return self._enregistre(typ, valeur, f"[{typ}_{self._numero(typ)}]")
         mots = [w.casefold() for w in re.split(r"[ \u00a0]+", valeur)]
-        # « Dupont » après « Marie Dupont » : même personne, seulement s'il n'y a pas d'ambiguïté.
+        # "Dupont" after "Marie Dupont": same person, only if there is no ambiguity.
         proches = [(n, m) for n, m in self.personnes if set(mots) <= set(m)]
         if len(proches) == 1:
             n, m = proches[0]
@@ -97,24 +97,24 @@ class Coffre:
         self.personnes.append((n, mots))
         return self._enregistre(typ, valeur, f"[PERSONNE_{n}]")
 
-    # --- aller ---
+    # --- forward pass ---
     def masque(self, textes: list[str]) -> list[str]:
-        """Masque plusieurs textes avec une table commune, puis contrôle le résultat.
+        """Masks several texts with a shared table, then checks the result.
 
-        Arguments :
-            textes: Textes d'une même requête qui doivent partager les mêmes jetons.
+        Arguments:
+            textes: Texts of the same request that must share the same tokens.
 
-        Retours :
-            Textes masqués dans le même ordre. Une même valeur reçoit le même jeton
-            d'un texte à l'autre.
+        Returns:
+            Masked texts in the same order. The same value receives the same token
+            from one text to another.
 
-        Lève :
-            FuiteDetectee: Si un format à clé vérifiable subsiste après contrôle.
+        Raises:
+            FuiteDetectee: If a verifiable-key format remains after the check.
         """
         for t in textes:
             self.reserves |= {_canon(m) for m in JETON.finditer(t)}
         entites = [self._avec_termes(t, self.det.detecte(t)) for t in textes]
-        # Noms complets d'abord, pour rattacher ensuite les noms seuls.
+        # Full names first, so that bare names can be attached afterward.
         noms = {t[e.debut:e.fin] for t, es in zip(textes, entites) for e in es if e.type == "PERSONNE"}
         ordre = sorted(noms, key=lambda v: (-len(v.split()), min((t.find(v) + i * 10**7) for i, t in enumerate(textes) if v in t)))
         for v in ordre:
@@ -129,7 +129,7 @@ class Coffre:
         return self._second_passage(sorties)
 
     def _avec_termes(self, texte: str, entites: list[Entite]) -> list[Entite]:
-        """Ajoute les termes désignés par l'utilisateur, là où rien n'est déjà masqué."""
+        """Adds the terms designated by the user, where nothing is already masked."""
         if not self.termes:
             return entites
         ajouts = [Entite(*m.span(), "MASQUE", 120) for m in self.termes.finditer(texte)
@@ -137,7 +137,7 @@ class Coffre:
         return sorted(entites + ajouts, key=lambda e: e.debut)
 
     def _second_passage(self, sorties: list[str]) -> list[str]:
-        """Une valeur vue dans un message est masquée dans tous les autres, puis on contrôle."""
+        """A value seen in one message is masked in all the others, then we check."""
         valeurs = sorted(((v, j) for j, v in self.valeur_de.items() if len(v) >= 3), key=lambda x: -len(x[0]))
         res = []
         for t in sorties:
@@ -153,25 +153,25 @@ class Coffre:
         return res
 
     def controle(self, textes: list[str]) -> None:
-        """Dernier barrage : les formats à clé vérifiable ne doivent plus apparaître."""
+        """Final barrier: verifiable-key formats must no longer appear."""
         restes = {e.type for t in textes for e in self.det.structurees(t) if e.priorite >= 90}
         if restes:
             raise FuiteDetectee(restes)
 
-    # --- retour ---
+    # --- return pass ---
     def restaure(self, texte: str, json_: bool = False) -> str:
-        """Remplace chaque jeton par sa valeur d'origine dans un texte.
+        """Replaces each token with its original value in a text.
 
-        Arguments :
-            texte: Réponse du modèle contenant éventuellement des jetons.
-            json_: Échappe la valeur pour une insertion dans une chaîne JSON.
+        Arguments:
+            texte: Model response possibly containing tokens.
+            json_: Escapes the value for insertion into a JSON string.
 
-        Retours :
-            Texte restauré ; les crochets non reconnus restent inchangés.
+        Returns:
+            Restored text; unrecognized brackets remain unchanged.
         """
 
         def remplace(m):
-            """Restaure un jeton reconnu et laisse les autres crochets intacts."""
+            """Restores a recognized token and leaves other brackets intact."""
             valeur = self.valeur_de.get(_canon(m))
             if valeur is None:
                 return m.group()
@@ -180,19 +180,19 @@ class Coffre:
 
 
 class RestaurationFlux:
-    """Restaure une réponse reçue par morceaux, même si un jeton est coupé en deux.
+    """Restores a response received in chunks, even if a token is split in two.
 
-    Arguments :
-        coffre: Coffre contenant la correspondance de la requête.
-        json_: Indique si les valeurs restaurées sont à échapper pour du JSON.
+    Arguments:
+        coffre: Vault containing the request mapping.
+        json_: Indicates whether restored values must be escaped for JSON.
     """
 
     def __init__(self, coffre: Coffre, json_: bool = False):
-        """Initialise le tampon de texte en attente d'un jeton complet."""
+        """Initializes the buffer of text waiting for a complete token."""
         self.coffre, self.json_, self.tampon = coffre, json_, ""
 
     def ajoute(self, morceau: str) -> str:
-        """Ajoute un morceau de réponse et restaure la partie qui ne coupe aucun jeton."""
+        """Adds a response chunk and restores the part that splits no token."""
         self.tampon += morceau
         i = self.tampon.rfind("[")
         coupe = i if i >= 0 and "]" not in self.tampon[i:] and len(self.tampon) - i <= LONGUEUR_MAX else len(self.tampon)
@@ -200,6 +200,6 @@ class RestaurationFlux:
         return self.coffre.restaure(pret, self.json_)
 
     def termine(self) -> str:
-        """Vide le tampon restant à la fin du flux."""
+        """Flushes the remaining buffer at the end of the stream."""
         reste, self.tampon = self.tampon, ""
         return self.coffre.restaure(reste, self.json_)

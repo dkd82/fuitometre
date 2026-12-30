@@ -1,15 +1,15 @@
-"""Documents RH fictifs, annotés automatiquement.
+"""Fictional HR documents, automatically annotated.
 
-Chaque jeu est construit à partir de modèles de courriers, de messages et de
-tableaux, où les données personnelles sont remplacées par des valeurs générées.
-Les positions des entités sont calculées pendant le remplissage, puis légèrement
-bruitées pour imiter une saisie rapide.
+Each set is built from templates of letters, messages, and
+tables, where personal data is replaced by generated values.
+Entity positions are computed during filling, then slightly
+noised to imitate fast typing.
 
-« mise_au_point », « controle » (ancien contrôle de la 0.1) et « difficile »
-servent au réglage. « controle_2 » a été écrit avant les corrections de la 0.2
-et ne sert qu'à mesurer.
+"mise_au_point", "controle" (old 0.1 control set) and "difficile"
+are used for tuning. "controle_2" was written before the 0.2 fixes
+and is only used for measurement.
 
-Exemple :
+Example:
     >>> docs = genere("controle_2", 20)
 """
 from __future__ import annotations
@@ -82,7 +82,7 @@ FORMATS = {"controle_2": ["Phrase « Nom Prénom »", "Message sans majuscules",
 
 
 def _iban(r):
-    """Génère un IBAN français fictif avec une clé valide, espacé ou non."""
+    """Generates a fictional French IBAN with a valid key, spaced or not."""
     bban = "".join(r.choice("0123456789") for _ in range(23))
     cle = 98 - int(bban + "152700") % 97
     brut = f"FR{cle:02d}{bban}"
@@ -90,14 +90,14 @@ def _iban(r):
 
 
 def _nir(r):
-    """Génère un numéro de sécurité sociale fictif avec une clé valide."""
+    """Generates a fictional social security number with a valid key."""
     c = f"{r.choice('12')}{r.randint(60, 99):02d}{r.randint(1, 12):02d}{r.randint(10, 95):02d}{r.randint(1, 990):03d}{r.randint(1, 999):03d}"
     s = f"{c}{97 - int(c) % 97:02d}"
     return r.choice([s, f"{s[0]} {s[1:3]} {s[3:5]} {s[5:7]} {s[7:10]} {s[10:13]} {s[13:]}"])
 
 
 def _siret(r):
-    """Génère un SIRET fictif dont la clé de Luhn est valide."""
+    """Generates a fictional SIRET with a valid Luhn key."""
     b = "".join(r.choice("0123456789") for _ in range(13))
     from .detection import luhn
     s = next(b + c for c in "0123456789" if luhn(b + c))
@@ -105,7 +105,7 @@ def _siret(r):
 
 
 def _valeurs(r, jeu):
-    """Tire les valeurs fictives d'un document et associe chaque clé de modèle à son type."""
+    """Draws the fictional values of a document and maps each template key to its type."""
     prenoms, noms = NOMS[jeu]
     v = {}
     for lettre, p, n in zip("ABC", r.sample(prenoms, 3), r.sample(noms, 3)):
@@ -131,11 +131,11 @@ def _valeurs(r, jeu):
 
 
 def _bruite(r, texte, ents):
-    """Imite une saisie rapide : espaces insécables et doubles espaces, hors des valeurs.
+    """Mimics fast typing: non-breaking spaces and double spaces, outside values.
 
-    Retours :
-        Texte bruité et nouvelles positions des entités, inchangées à l'intérieur
-        des valeurs générées.
+    Returns:
+        Noised text and new entity positions, unchanged inside
+        the generated values.
     """
     morceaux, pos, neufs = "", 0, []
     for typ, d, f in ents + [("", len(texte), len(texte))]:
@@ -149,15 +149,15 @@ def _bruite(r, texte, ents):
 
 
 def genere(jeu: str, n: int, graine: int = 2026) -> list[dict]:
-    """Génère un jeu de documents fictifs annotés, reproductible pour une graine donnée.
+    """Generates an annotated fictional document set, reproducible for a given seed.
 
-    Arguments :
-        jeu: Nom du jeu (``controle_2``, ``mise_au_point``, ``controle`` ou ``difficile``).
-        n: Nombre de documents à générer.
-        graine: Graine du générateur aléatoire.
+    Arguments:
+        jeu: Set name (``controle_2``, ``mise_au_point``, ``controle`` or ``difficile``).
+        n: Number of documents to generate.
+        graine: Random generator seed.
 
-    Retours :
-        Liste de documents ``{"id", "format", "texte", "entites"}``.
+    Returns:
+        List of documents ``{"id", "format", "texte", "entites"}``.
     """
     r = random.Random(f"{jeu}-{graine}")
     docs = []

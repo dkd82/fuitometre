@@ -1,11 +1,11 @@
-"""Page locale d'annotation.
+"""Local annotation page.
 
-Le serveur écoute uniquement sur ``127.0.0.1`` et ne charge aucune ressource
-distante. Il expose l'état de la relecture, la liste des documents et les routes
-de lecture et d'enregistrement des annotations. Les en-têtes de sécurité
-interdisent tout chargement externe et toute mise en cache.
+The server listens only on ``127.0.0.1`` and loads no remote resource. It
+exposes the review state, the list of documents and the routes for reading and
+saving annotations. The security headers forbid any external loading and any
+caching.
 
-Exemple :
+Example:
     >>> from fuitometre.web import creer_app
     >>> app = creer_app("espace-fuitometre")
 """
@@ -38,21 +38,21 @@ CSP = (
 
 
 def creer_app(espace: str | Path) -> FastAPI:
-    """Crée l'application FastAPI d'annotation pour un espace donné.
+    """Create the annotation FastAPI application for a given workspace.
 
-    Arguments :
-        espace: Dossier de travail contenant les documents importés et leurs annotations.
+    Arguments:
+        espace: Workspace folder containing the imported documents and their annotations.
 
-    Retours :
-        Application FastAPI avec les fichiers statiques, les en-têtes locaux et
-        les routes ``/api/etat``, ``/api/documents`` et ``/api/documents/{doc_id}``.
+    Returns:
+        FastAPI application with the static files, the local headers and the
+        routes ``/api/etat``, ``/api/documents`` and ``/api/documents/{doc_id}``.
     """
     espace = Path(espace).expanduser().resolve()
     app = FastAPI(title="Fuitomètre : annotation des documents", docs_url=None, redoc_url=None, openapi_url=None)
 
     @app.middleware("http")
     async def entetes_locaux(request, call_next):
-        """Ajoute les en-têtes de sécurité et désactive le cache."""
+        """Add the security headers and disable caching."""
         reponse = await call_next(request)
         reponse.headers["Cache-Control"] = "no-store"
         reponse.headers["Content-Security-Policy"] = CSP
@@ -65,22 +65,22 @@ def creer_app(espace: str | Path) -> FastAPI:
 
     @app.get("/")
     def accueil():
-        """Sert la page unique d'annotation."""
+        """Serve the single annotation page."""
         return FileResponse(STATIC / "annotateur.html", media_type="text/html; charset=utf-8")
 
     @app.get("/favicon.ico")
     def favicon():
-        """Sert le logo de l'application locale."""
+        """Serve the logo of the local application."""
         return FileResponse(STATIC / "favicon.svg", media_type="image/svg+xml")
 
     @app.get("/api/sante")
     def sante():
-        """Confirme que le serveur local répond."""
+        """Confirm that the local server is responding."""
         return {"etat": "ok", "local": True}
 
     @app.get("/api/etat")
     def etat():
-        """Renvoie la progression de la relecture et les points signalés."""
+        """Return the review progress and the flagged items."""
         try:
             return resume_annotations(espace)
         except ErreurMesure as e:
@@ -88,7 +88,7 @@ def creer_app(espace: str | Path) -> FastAPI:
 
     @app.get("/api/documents")
     def documents():
-        """Liste les documents importés avec leur statut de relecture."""
+        """List the imported documents with their review status."""
         try:
             return {"documents": lister_documents(espace)}
         except ErreurMesure as e:
@@ -96,7 +96,7 @@ def creer_app(espace: str | Path) -> FastAPI:
 
     @app.get("/api/documents/{doc_id}")
     def document(doc_id: str):
-        """Renvoie le texte, les propositions et l'annotation d'un document."""
+        """Return the text, the proposals and the annotation of a document."""
         try:
             return charger_document(espace, doc_id)
         except DocumentIntrouvable as e:
@@ -106,7 +106,7 @@ def creer_app(espace: str | Path) -> FastAPI:
 
     @app.put("/api/documents/{doc_id}")
     def enregistrer(doc_id: str, corps: dict = CORPS_JSON):
-        """Enregistre les entités corrigées et le statut de relecture d'un document."""
+        """Save the corrected entities and the review status of a document."""
         if not isinstance(corps, dict) or "entites" not in corps:
             raise HTTPException(status_code=400, detail="Corps attendu : {entites: [...], relu: bool}.")
         try:
@@ -120,15 +120,15 @@ def creer_app(espace: str | Path) -> FastAPI:
 
 
 def lancer_annotation(espace: str | Path, port: int = 8765, ouvrir: bool = False) -> None:
-    """Démarre le serveur local sur la boucle locale uniquement.
+    """Start the local server on the loopback interface only.
 
-    Arguments :
-        espace: Dossier de travail à annoter.
-        port: Port TCP compris entre 1024 et 65535.
-        ouvrir: Ouvre le navigateur par défaut dès que le serveur démarre.
+    Arguments:
+        espace: Working folder to annotate.
+        port: TCP port between 1024 and 65535.
+        ouvrir: Open the default browser as soon as the server starts.
 
-    Lève :
-        ErreurMesure: Si le port est invalide ou si uvicorn n'est pas installé.
+    Raises:
+        ErreurMesure: If the port is invalid or if uvicorn is not installed.
     """
     try:
         import uvicorn

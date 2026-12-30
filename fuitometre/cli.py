@@ -1,11 +1,11 @@
-"""Ligne de commande de Fuitomètre, entièrement locale.
+"""Fuitomètre command line, entirely local.
 
-Chaque sous-commande manipule un espace de travail sur le disque et n'effectue
-aucun appel réseau : ``importer``, ``annoter``, ``exporter``, ``rapport``,
-``demo`` et ``purger``. Les fonctions ``_commande_*`` renvoient le code de sortie
-du processus et écrivent les messages destinés à l'utilisateur.
+Each subcommand operates on a workspace on disk and makes no network call:
+``importer``, ``annoter``, ``exporter``, ``rapport``, ``demo`` and ``purger``.
+The ``_commande_*`` functions return the process exit code and write the
+messages intended for the user.
 
-Exemple :
+Example:
     >>> python -m fuitometre importer --source ./documents --espace ./espace-fuitometre
     >>> python -m fuitometre annoter --espace ./espace-fuitometre
 """
@@ -32,11 +32,11 @@ DEMO_DEFAUT = "demo-fuitometre"
 
 
 def construire_parseur() -> argparse.ArgumentParser:
-    """Construit le parseur ``argparse`` avec toutes les sous-commandes.
+    """Build the ``argparse`` parser with all subcommands.
 
-    Retours :
-        Parseur configuré pour ``importer``, ``annoter``, ``exporter``,
-        ``rapport``, ``demo`` et ``purger``, avec leurs alias.
+    Returns:
+        Parser configured for ``importer``, ``annoter``, ``exporter``,
+        ``rapport``, ``demo`` and ``purger``, with their aliases.
     """
     p = argparse.ArgumentParser(
         prog="python -m fuitometre",
@@ -89,7 +89,7 @@ def construire_parseur() -> argparse.ArgumentParser:
 
 
 def _imprimer_import(manifeste: dict, espace: str) -> None:
-    """Affiche le bilan d'un import et les points signalés dans le manifeste."""
+    """Print the summary of an import and the items flagged in the manifest."""
     docs = manifeste["documents"]
     formats = Counter(d["format"] for d in docs)
     detail = ", ".join(f"{fmt} {n}" for fmt, n in sorted(formats.items()))
@@ -130,7 +130,7 @@ def _imprimer_import(manifeste: dict, espace: str) -> None:
 
 
 def _commande_importer(o) -> int:
-    """Exécute ``importer`` et renvoie 0 si au moins un document a été importé."""
+    """Run ``importer`` and return 0 if at least one document was imported."""
     try:
         manifeste = importer_dossier(o.source, o.espace, pack=o.pack, remplacer=o.remplacer)
     except EspaceOccupe as e:
@@ -144,7 +144,7 @@ def _commande_importer(o) -> int:
 
 
 def _commande_annoter(o) -> int:
-    """Exécute ``annoter`` et bloque le processus sur le serveur local."""
+    """Run ``annoter`` and block the process on the local server."""
     from .web import lancer_annotation
 
     lire_manifeste(o.espace)
@@ -155,7 +155,7 @@ def _commande_annoter(o) -> int:
 
 
 def _commande_exporter(o) -> int:
-    """Exécute ``exporter`` et affiche le chemin du JSONL produit."""
+    """Run ``exporter`` and print the path of the produced JSONL."""
     try:
         resultat = exporter_jsonl(o.espace, sortie=o.sortie, partiel=o.partiel)
     except ExportIncomplet as e:
@@ -175,7 +175,7 @@ def _commande_exporter(o) -> int:
 
 
 def _commande_rapport(o) -> int:
-    """Exécute ``rapport`` et résume le taux de fuite calculé."""
+    """Run ``rapport`` and summarize the computed leak rate."""
     try:
         resultat = generer_rapport(o.espace, sortie=o.sortie, pack=o.pack, partiel=o.partiel)
     except ExportIncomplet as e:
@@ -205,7 +205,7 @@ def _commande_rapport(o) -> int:
 
 
 def _commande_demo(o) -> int:
-    """Exécute la démo fictive complète dans l'espace demandé."""
+    """Run the full fictitious demo in the requested workspace."""
     from .demo import executer_demo
 
     resultat = executer_demo(o.espace, pack=o.pack)
@@ -227,7 +227,7 @@ def _commande_demo(o) -> int:
 
 
 def _commande_purger(o) -> int:
-    """Exécute ``purger`` après confirmation explicite de l'utilisateur."""
+    """Run ``purger`` after explicit confirmation from the user."""
     if not o.oui:
         if not sys.stdin.isatty():
             print("Confirmation requise : ajoutez --oui pour supprimer les données locales.", file=sys.stderr)
@@ -256,14 +256,14 @@ def _commande_purger(o) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Point d'entrée de la CLI.
+    """Command line entry point.
 
-    Arguments :
-        argv: Liste d'arguments à analyser, ou ``None`` pour utiliser ``sys.argv``.
+    Arguments:
+        argv: List of arguments to parse, or ``None`` to use ``sys.argv``.
 
-    Retours :
-        Code de sortie : 0 en cas de succès, 1 si aucun document texte n'a été
-        importé, 2 pour une erreur fonctionnelle ou une purge non confirmée.
+    Returns:
+        Exit code: 0 on success, 1 if no text document was imported, 2 for a
+        functional error or an unconfirmed purge.
     """
     parseur = construire_parseur()
     o = parseur.parse_args(argv)

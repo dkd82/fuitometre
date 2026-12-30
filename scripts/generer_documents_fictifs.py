@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Génère les documents strictement fictifs fournis avec Fuitomètre."""
+"""Generates the strictly fictitious documents provided with Fuitomètre."""
 from __future__ import annotations
 
 import sys
@@ -15,7 +15,7 @@ SORTIE = RACINE / "exemples" / "fuitometre" / "documents_fictifs"
 
 
 def main() -> None:
-    """Régénère le dossier des documents fictifs fournis avec le dépôt."""
+    """Regenerates the folder of fictitious documents provided with the repository."""
     generer_documents_fictifs(SORTIE)
     print("Documents fictifs écrits dans", SORTIE)
 

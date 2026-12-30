@@ -1,8 +1,8 @@
-"""Prénoms connus et fréquence des mots français, pour distinguer « Fleur » de « une fleur ».
+"""Known first names and French word frequency, to distinguish "Fleur" from "une fleur".
 
-La liste des prénoms provient de Faker (MIT) et la fréquence des mots de
-wordfreq (données CC BY-SA 4.0). Ces deux ressources restent locales et évitent
-de confondre un nom propre avec un mot courant du français.
+The first-name list comes from Faker (MIT) and the word frequency from
+wordfreq (CC BY-SA 4.0 data). Both resources stay local and avoid
+confusing a proper name with a common French word.
 """
 from __future__ import annotations
 
@@ -14,11 +14,11 @@ from wordfreq import zipf_frequency
 
 
 def cle(mot: str) -> str:
-    """Forme sans casse ni accents."""
+    """Form without case or accents."""
     return "".join(c for c in unicodedata.normalize("NFD", mot.casefold()) if not unicodedata.combining(c))
 
 
-# Entrées de la liste qui sont surtout des mots français.
+# Entries in the list that are mainly French words.
 PAS_DES_PRENOMS = set("""les elle son france sera paris cas mal ville saint bas aura belle long mars art beau mai avis avril chance
 justice lien ami cher demi sol page porter unique lundi con signe york maire mari lance champ maman vide rome don star mille
 canal cap orange par van ben prince mat""".split())
@@ -29,10 +29,10 @@ PRENOMS_CONNUS = {cle(l) for l in (Path(__file__).parent / "lexiques" / "prenoms
 
 @lru_cache(maxsize=100_000)
 def frequence(mot: str) -> float:
-    """Fréquence d'un mot en français sur une échelle de Zipf, mise en cache."""
+    """Frequency of a French word on a Zipf scale, cached."""
     return zipf_frequency(mot.casefold(), "fr")
 
 
 def est_prenom(mot: str) -> bool:
-    """Indique si un mot est un prénom connu, y compris composé avec un trait d'union."""
+    """Indicates whether a word is a known first name, including hyphenated compounds."""
     return cle(mot) in PRENOMS_CONNUS or ("-" in mot and any(cle(p) in PRENOMS_CONNUS for p in mot.split("-")))

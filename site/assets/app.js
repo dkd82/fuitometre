@@ -1,9 +1,9 @@
 /*
- * Interactivité du site vitrine Fuitomètre.
+ * Interactivity for the Fuitomètre showcase site.
  *
- * Le script gère l'en-tête au défilement, le menu mobile, les onglets de la
- * démo et la copie de la commande d'essai. Il n'effectue aucun appel réseau et
- * ne dépose aucun cookie.
+ * The script handles the header on scroll, the mobile menu, the demo tabs,
+ * and copying the trial command. It makes no network calls and sets no
+ * cookies.
  */
 "use strict";
 
@@ -12,7 +12,7 @@
   const boutonMenu = document.querySelector(".bouton-menu");
   const navigation = document.querySelector("#navigation");
 
-  /** Ajoute une classe à l'en-tête dès que la page est défilée. */
+  /** Adds a class to the header as soon as the page is scrolled. */
   function majEntete() {
     if (!entete) return;
     entete.classList.toggle("scrolled", window.scrollY > 8);
@@ -20,7 +20,7 @@
   majEntete();
   window.addEventListener("scroll", majEntete, { passive: true });
 
-  /** Referme le menu de navigation mobile et remet son bouton en état fermé. */
+  /** Closes the mobile navigation menu and resets its button to the closed state. */
   function fermerMenu() {
     if (!boutonMenu || !navigation) return;
     navigation.classList.remove("ouvert");
@@ -52,7 +52,7 @@
     .map(function (onglet) { return document.getElementById(onglet.getAttribute("aria-controls")); })
     .filter(Boolean);
 
-  /** Active un onglet de la démo, masque les autres panneaux et gère le focus clavier. */
+  /** Activates a demo tab, hides the other panels, and manages keyboard focus. */
   function activerOnglet(onglet, focus) {
     onglets.forEach(function (autre) {
       const actif = autre === onglet;

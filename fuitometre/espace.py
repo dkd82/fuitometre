@@ -1,17 +1,17 @@
-"""Espace local de mesure : import, annotations, export JSONL et purge.
+"""Local measurement workspace: import, annotations, JSONL export and purge.
 
-Toutes les données réelles (textes extraits, annotations, exports) restent sous
-``<espace>/donnees``. Les rapports agrégés sont écrits sous ``<espace>/rapports``
-et ne contiennent aucune valeur réelle.
+All real data (extracted texts, annotations, exports) stays under
+``<espace>/donnees``. Aggregated reports are written under ``<espace>/rapports``
+and contain no real value.
 
-Le module expose le cycle de vie complet d'un espace de travail :
-:func:`importer_dossier` crée les documents et les propositions du Sas,
-:func:`lister_documents`, :func:`charger_document` et
-:func:`enregistrer_annotation` servent la page locale,
-:func:`exporter_jsonl` produit le format du banc et :func:`purger_espace`
-supprime les données réelles à la fin de la mesure.
+The module exposes the full lifecycle of a workspace:
+:func:`importer_dossier` creates the documents and the Sas proposals,
+:func:`lister_documents`, :func:`charger_document` and
+:func:`enregistrer_annotation` serve the local page,
+:func:`exporter_jsonl` produces the benchmark format and :func:`purger_espace`
+deletes the real data at the end of the measurement.
 
-Exemple :
+Example:
     >>> manifeste = importer_dossier("documents_client", "espace-fuitometre")
     >>> document = charger_document("espace-fuitometre", "doc-0001")
     >>> enregistrer_annotation("espace-fuitometre", "doc-0001", document["entites"], True)
@@ -64,30 +64,30 @@ MOTIF_TYPE = re.compile(r"^[A-Z][A-Z0-9_]{0,39}$")
 
 
 class ErreurMesure(Exception):
-    """Erreur fonctionnelle destinée à être affichée telle quelle à l'utilisateur."""
+    """Functional error intended to be shown as is to the user."""
 
 
 class EspaceOccupe(ErreurMesure):
-    """L'espace contient déjà un import et doit être réinitialisé ou remplacé."""
+    """The workspace already contains an import and must be reset or replaced."""
 
 
 class EspaceVide(ErreurMesure):
-    """Aucun manifeste d'import n'a été trouvé dans l'espace."""
+    """No import manifest was found in the workspace."""
 
 
 class DocumentIntrouvable(ErreurMesure):
-    """L'identifiant de document demandé n'existe pas ou n'est pas valide."""
+    """The requested document identifier does not exist or is not valid."""
 
 
 class AnnotationInvalide(ErreurMesure):
-    """Les entités fournies violent le format attendu ou se chevauchent."""
+    """The supplied entities violate the expected format or overlap."""
 
 
 class ExportIncomplet(ErreurMesure):
-    """Des documents importés n'ont pas encore été relus avant l'export ou le rapport."""
+    """Some imported documents have not yet been reviewed before export or report."""
 
     def __init__(self, restants: list[str]):
-        """Mémorise les identifiants non relus et construit un message lisible."""
+        """Store the unreviewed identifiers and build a readable message."""
         self.restants = restants
         super().__init__(
             f"{len(restants)} document(s) ne sont pas encore relus : "
@@ -97,45 +97,45 @@ class ExportIncomplet(ErreurMesure):
 
 
 class PurgeNonConfirmee(ErreurMesure):
-    """La purge a été demandée sans confirmation explicite."""
+    """The purge was requested without explicit confirmation."""
 
 
 class AucunDocumentImportable(ErreurMesure):
-    """Le dossier source ne contient aucun document exploitable."""
+    """The source folder contains no usable document."""
 
 
 def maintenant() -> str:
-    """Renvoie l'horodatage courant en UTC au format ISO 8601, à la seconde."""
+    """Return the current UTC timestamp in ISO 8601 format, to the second."""
     return datetime.now(UTC).isoformat(timespec="seconds")
 
 
 def espace_resolu(espace: str | Path) -> Path:
-    """Résout et normalise le chemin absolu d'un espace de travail."""
+    """Resolve and normalize the absolute path of a workspace."""
     return Path(espace).expanduser().resolve()
 
 
 def dossier_donnees(espace: str | Path) -> Path:
-    """Renvoie le dossier qui contient toutes les données réelles de l'espace."""
+    """Return the folder that contains all the real data of the workspace."""
     return espace_resolu(espace) / DOSSIER_DONNEES
 
 
 def dossier_rapports(espace: str | Path) -> Path:
-    """Renvoie le dossier des rapports agrégés, conservables sans risque."""
+    """Return the aggregated reports folder, which can be kept safely."""
     return espace_resolu(espace) / DOSSIER_RAPPORTS
 
 
 def chemin_manifeste(espace: str | Path) -> Path:
-    """Renvoie le chemin du manifeste d'import de l'espace."""
+    """Return the path of the workspace import manifest."""
     return dossier_donnees(espace) / FICHIER_MANIFESTE
 
 
 def _lire_json(chemin: Path):
-    """Lit un fichier JSON encodé en UTF-8."""
+    """Read a UTF-8 encoded JSON file."""
     return json.loads(chemin.read_text(encoding="utf-8"))
 
 
 def _ecrire_json(chemin: Path, donnees) -> None:
-    """Écrit un JSON UTF-8 de façon atomique en remplaçant le fichier d'un seul coup."""
+    """Write a UTF-8 JSON atomically by replacing the file in a single step."""
     chemin.parent.mkdir(parents=True, exist_ok=True)
     temporaire = chemin.with_name(f".{chemin.name}.{uuid.uuid4().hex}.tmp")
     temporaire.write_text(json.dumps(donnees, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
@@ -143,7 +143,7 @@ def _ecrire_json(chemin: Path, donnees) -> None:
 
 
 def _ecrire_texte(chemin: Path, texte: str) -> None:
-    """Écrit un fichier texte UTF-8 de façon atomique."""
+    """Write a UTF-8 text file atomically."""
     chemin.parent.mkdir(parents=True, exist_ok=True)
     temporaire = chemin.with_name(f".{chemin.name}.{uuid.uuid4().hex}.tmp")
     temporaire.write_text(texte, encoding="utf-8")
@@ -151,18 +151,18 @@ def _ecrire_texte(chemin: Path, texte: str) -> None:
 
 
 def lire_manifeste(espace: str | Path, exiger: bool = True) -> dict:
-    """Lit et valide le manifeste d'import d'un espace.
+    """Read and validate the import manifest of a workspace.
 
-    Arguments :
-        espace: Dossier de travail à lire.
-        exiger: Lève une erreur si le manifeste est absent au lieu de renvoyer un dictionnaire vide.
+    Arguments:
+        espace: Working folder to read.
+        exiger: Raise an error if the manifest is missing instead of returning an empty dictionary.
 
-    Retours :
-        Manifeste contenant la liste des documents et les fichiers signalés.
+    Returns:
+        Manifest containing the list of documents and the flagged files.
 
-    Lève :
-        EspaceVide: Si aucun import n'existe et que ``exiger`` est vrai.
-        ErreurMesure: Si le manifeste est illisible ou a une structure invalide.
+    Raises:
+        EspaceVide: If no import exists and ``exiger`` is true.
+        ErreurMesure: If the manifest is unreadable or has an invalid structure.
     """
     chemin = chemin_manifeste(espace)
     if not chemin.exists():
@@ -182,21 +182,21 @@ def lire_manifeste(espace: str | Path, exiger: bool = True) -> dict:
 
 
 def _chemin_document(espace: str | Path, doc_id: str) -> Path:
-    """Renvoie le chemin du document après validation de son identifiant."""
+    """Return the document path after validating its identifier."""
     if not re.fullmatch(r"doc-\d{4,}", str(doc_id)):
         raise DocumentIntrouvable(f"Identifiant de document invalide : {doc_id!r}.")
     return dossier_donnees(espace) / SOUS_DOCUMENTS / f"{doc_id}.json"
 
 
 def _chemin_annotation(espace: str | Path, doc_id: str) -> Path:
-    """Renvoie le chemin de l'annotation après validation de l'identifiant du document."""
+    """Return the annotation path after validating the document identifier."""
     if not re.fullmatch(r"doc-\d{4,}", str(doc_id)):
         raise DocumentIntrouvable(f"Identifiant de document invalide : {doc_id!r}.")
     return dossier_donnees(espace) / SOUS_ANNOTATIONS / f"{doc_id}.json"
 
 
 def _meta_document(manifeste: dict, doc_id: str) -> dict:
-    """Retrouve les métadonnées d'un document dans le manifeste."""
+    """Find the metadata of a document in the manifest."""
     for meta in manifeste["documents"]:
         if meta.get("id") == doc_id:
             return meta
@@ -204,7 +204,7 @@ def _meta_document(manifeste: dict, doc_id: str) -> dict:
 
 
 def _est_dans(chemin: Path, dossier: Path) -> bool:
-    """Indique si un chemin se trouve à l'intérieur d'un dossier donné."""
+    """Indicate whether a path lies inside a given folder."""
     try:
         chemin.resolve().relative_to(dossier.resolve())
         return True
@@ -213,7 +213,7 @@ def _est_dans(chemin: Path, dossier: Path) -> bool:
 
 
 def _types_autorises(manifeste: dict, document: dict | None = None) -> set[str]:
-    """Construit l'ensemble des types d'entité acceptés pour un import."""
+    """Build the set of entity types accepted for an import."""
     types = set(TYPES_ANNOTATION)
     types.update(manifeste.get("types_proposes") or [])
     for e in (document or {}).get("propositions") or []:
@@ -223,19 +223,19 @@ def _types_autorises(manifeste: dict, document: dict | None = None) -> set[str]:
 
 
 def normaliser_entites(entites, longueur: int, types_autorises: set[str] | None = None) -> list[dict]:
-    """Valide et trie les entités. Refuse les positions hors texte et les chevauchements.
+    """Validate and sort entities. Reject positions outside the text and overlaps.
 
-    Arguments :
-        entites: Liste de dictionnaires ``{"type", "debut", "fin"}``.
-        longueur: Longueur du texte annoté, en caractères.
-        types_autorises: Types acceptés, ou ``None`` pour les types par défaut.
+    Arguments:
+        entites: List of dictionaries ``{"type", "debut", "fin"}``.
+        longueur: Length of the annotated text, in characters.
+        types_autorises: Accepted types, or ``None`` for the default types.
 
-    Retours :
-        Entités normalisées et triées par position, positions en caractères et fin exclue.
+    Returns:
+        Normalized entities sorted by position, positions in characters with an excluded end.
 
-    Lève :
-        AnnotationInvalide: Si une entité est mal formée, hors du texte, de type
-            inconnu ou si deux entités se chevauchent.
+    Raises:
+        AnnotationInvalide: If an entity is malformed, outside the text, of an
+            unknown type or if two entities overlap.
     """
     if not isinstance(entites, list):
         raise AnnotationInvalide("« entites » doit être une liste.")
@@ -273,10 +273,10 @@ def normaliser_entites(entites, longueur: int, types_autorises: set[str] | None 
 
 
 def _detecter_propositions(texte: str, detecteur: Detecteur) -> tuple[list[dict], list[str]]:
-    """Exécute le détecteur et convertit ses entités en propositions normalisées."""
+    """Run the detector and convert its entities into normalized proposals."""
     try:
         brutes = detecteur.detecte(texte)
-    except Exception as e:  # noqa: BLE001 - le document reste importable, le problème est signalé
+    except Exception as e:  # noqa: BLE001 - the document remains importable, the problem is reported
         return [], [f"Propositions indisponibles ({type(e).__name__})."]
     propositions = []
     for e in brutes:
@@ -289,7 +289,7 @@ def _detecter_propositions(texte: str, detecteur: Detecteur) -> tuple[list[dict]
 
 
 def _liste_fichiers(source: Path, espace: Path) -> list[Path]:
-    """Liste les fichiers du dossier source sans entrer dans l'espace de travail ni lire les verrous Office."""
+    """List the files of the source folder without entering the workspace or reading Office locks."""
     fichiers: list[Path] = []
     for chemin in sorted(source.rglob("*"), key=lambda p: p.relative_to(source).as_posix().casefold()):
         if not chemin.is_file():
@@ -309,26 +309,26 @@ def importer_dossier(
     remplacer: bool = False,
     detecteur: Detecteur | None = None,
 ) -> dict:
-    """Importe un dossier local et crée les propositions du Sas pour chaque document.
+    """Import a local folder and create the Sas proposals for each document.
 
-    Les fichiers non pris en charge, vides, illisibles ou probablement scannés
-    ne sont pas importés comme documents annotables : ils sont listés dans le
-    manifeste avec leur raison.
+    Unsupported, empty, unreadable or probably scanned files are not imported
+    as annotatable documents: they are listed in the manifest with their
+    reason.
 
-    Arguments :
-        source: Dossier local contenant les documents à mesurer.
-        espace: Dossier de travail à créer ou à réinitialiser.
-        pack: Pack de détection du Sas (``rh`` par défaut ou fichier YAML).
-        remplacer: Autorise la suppression d'un import existant dans l'espace.
-        detecteur: Instance de détecteur déjà chargée, ou ``None`` pour en créer une.
+    Arguments:
+        source: Local folder containing the documents to measure.
+        espace: Working folder to create or reset.
+        pack: Sas detection pack (``rh`` by default or a YAML file).
+        remplacer: Allow deleting an existing import in the workspace.
+        detecteur: Already loaded detector instance, or ``None`` to create one.
 
-    Retours :
-        Manifeste de l'import, avec les documents retenus et les fichiers signalés.
+    Returns:
+        Import manifest, with the selected documents and the flagged files.
 
-    Lève :
-        ErreurMesure: Si le dossier source est invalide ou se trouve dans les données de l'outil.
-        EspaceOccupe: Si l'espace contient déjà des données sans ``remplacer``.
-        AucunDocumentImportable: Si aucun fichier du dossier n'est exploitable.
+    Raises:
+        ErreurMesure: If the source folder is invalid or lies inside the tool data.
+        EspaceOccupe: If the workspace already contains data without ``remplacer``.
+        AucunDocumentImportable: If no file in the folder is usable.
     """
     source = Path(source).expanduser().resolve()
     if not source.exists():
@@ -389,7 +389,7 @@ def importer_dossier(
         except ErreurExtraction as e:
             manifeste["erreurs"].append({"source": relatif, "format": fmt, "raison": str(e)})
             continue
-        except Exception as e:  # noqa: BLE001 - fichier exotique : on continue et on signale
+        except Exception as e:  # noqa: BLE001 - exotic file: keep going and report it
             manifeste["erreurs"].append({"source": relatif, "format": fmt, "raison": f"Erreur inattendue ({type(e).__name__})."})
             continue
 
@@ -447,7 +447,7 @@ def importer_dossier(
 
 
 def lister_documents(espace: str | Path) -> list[dict]:
-    """Liste les documents importés avec leur statut de relecture et leur nombre d'entités."""
+    """List the imported documents with their review status and entity count."""
     manifeste = lire_manifeste(espace)
     resultat = []
     for meta in manifeste["documents"]:
@@ -463,7 +463,7 @@ def lister_documents(espace: str | Path) -> list[dict]:
 
 
 def lire_document(espace: str | Path, doc_id: str) -> dict:
-    """Lit le texte, le format et les propositions enregistrés pour un document."""
+    """Read the text, format and proposals stored for a document."""
     manifeste = lire_manifeste(espace)
     _meta_document(manifeste, doc_id)
     chemin = _chemin_document(espace, doc_id)
@@ -476,7 +476,7 @@ def lire_document(espace: str | Path, doc_id: str) -> dict:
 
 
 def lire_annotation(espace: str | Path, doc_id: str) -> dict:
-    """Lit l'annotation d'un document, ou renvoie une annotation vide si elle n'existe pas encore."""
+    """Read the annotation of a document, or return an empty annotation if it does not exist yet."""
     manifeste = lire_manifeste(espace)
     _meta_document(manifeste, doc_id)
     chemin = _chemin_annotation(espace, doc_id)
@@ -496,11 +496,11 @@ def lire_annotation(espace: str | Path, doc_id: str) -> dict:
 
 
 def charger_document(espace: str | Path, doc_id: str) -> dict:
-    """Assemble les données complètes d'un document pour la page d'annotation.
+    """Assemble the complete data of a document for the annotation page.
 
-    Retours :
-        Texte, format, source, propositions du Sas, entités retenues et statut de
-        relecture, prêts à être renvoyés en JSON.
+    Returns:
+        Text, format, source, Sas proposals, retained entities and review
+        status, ready to be returned as JSON.
     """
     manifeste = lire_manifeste(espace)
     meta = _meta_document(manifeste, doc_id)
@@ -522,20 +522,20 @@ def charger_document(espace: str | Path, doc_id: str) -> dict:
 
 
 def enregistrer_annotation(espace: str | Path, doc_id: str, entites, relu: bool) -> dict:
-    """Valide et enregistre l'annotation corrigée d'un document.
+    """Validate and save the corrected annotation of a document.
 
-    Arguments :
-        espace: Dossier de travail de l'import.
-        doc_id: Identifiant du document à annoter.
-        entites: Entités retenues par l'annotateur.
-        relu: Vrai uniquement après relecture complète et confirmation explicite.
+    Arguments:
+        espace: Working folder of the import.
+        doc_id: Identifier of the document to annotate.
+        entites: Entities retained by the annotator.
+        relu: True only after a complete review and explicit confirmation.
 
-    Retours :
-        Annotation enregistrée, complétée par les informations d'affichage du document.
+    Returns:
+        Saved annotation, completed with the display information of the document.
 
-    Lève :
-        AnnotationInvalide: Si ``relu`` n'est pas un booléen ou si les entités sont invalides.
-        DocumentIntrouvable: Si le document n'appartient pas à l'espace.
+    Raises:
+        AnnotationInvalide: If ``relu`` is not a boolean or if the entities are invalid.
+        DocumentIntrouvable: If the document does not belong to the workspace.
     """
     if not isinstance(relu, bool):
         raise AnnotationInvalide("« relu » doit être un booléen.")
@@ -563,11 +563,11 @@ def enregistrer_annotation(espace: str | Path, doc_id: str, entites, relu: bool)
 
 
 def resume_annotations(espace: str | Path) -> dict:
-    """Résume la progression de la relecture et les points signalés à l'import.
+    """Summarize the review progress and the items flagged during import.
 
-    Retours :
-        Total, nombre de documents relus et restants, formats, fichiers écartés,
-        types disponibles et statut de chaque document.
+    Returns:
+        Total, number of reviewed and remaining documents, formats, skipped
+        files, available types and status of each document.
     """
     manifeste = lire_manifeste(espace)
     documents = lister_documents(espace)
@@ -597,7 +597,7 @@ def resume_annotations(espace: str | Path) -> dict:
 
 
 def _documents_annotes(espace: str | Path, partiel: bool = False) -> tuple[list[dict], list[str]]:
-    """Prépare les documents relus au format attendu par le banc et le rapport."""
+    """Prepare the reviewed documents in the format expected by the benchmark and the report."""
     manifeste = lire_manifeste(espace)
     annotations = {meta["id"]: lire_annotation(espace, meta["id"]) for meta in manifeste["documents"]}
     restants = [doc_id for doc_id, ann in annotations.items() if not ann.get("relu")]
@@ -631,19 +631,19 @@ def exporter_jsonl(
     sortie: str | Path | None = None,
     partiel: bool = False,
 ) -> dict:
-    """Écrit un JSONL directement accepté par ``python -m sas.banc --docs``.
+    """Write a JSONL file directly accepted by ``python -m sas.banc --docs``.
 
-    Arguments :
-        espace: Dossier de travail contenant les annotations.
-        sortie: Fichier à écrire, ou ``None`` pour ``donnees/export/annotes.jsonl``.
-        partiel: Exporte seulement les documents relus au lieu de refuser l'export.
+    Arguments:
+        espace: Working folder containing the annotations.
+        sortie: File to write, or ``None`` for ``donnees/export/annotes.jsonl``.
+        partiel: Export only the reviewed documents instead of refusing the export.
 
-    Retours :
-        Chemin du fichier, nombre de documents exportés et état de complétude.
+    Returns:
+        File path, number of exported documents and completeness state.
 
-    Lève :
-        ExportIncomplet: Si des documents ne sont pas relus et que ``partiel`` est faux.
-        AucunDocumentImportable: Si aucun document relu n'est disponible.
+    Raises:
+        ExportIncomplet: If some documents are not reviewed and ``partiel`` is false.
+        AucunDocumentImportable: If no reviewed document is available.
     """
     docs, restants = _documents_annotes(espace, partiel=partiel)
     if sortie is None:
@@ -666,29 +666,29 @@ def exporter_jsonl(
 
 
 def _compter_fichiers(dossier: Path) -> int:
-    """Compte récursivement les fichiers d'un dossier, ou renvoie zéro s'il n'existe pas."""
+    """Recursively count the files of a folder, or return zero if it does not exist."""
     if not dossier.exists():
         return 0
     return sum(1 for p in dossier.rglob("*") if p.is_file())
 
 
 def purger_espace(espace: str | Path, tout: bool = False, confirme: bool = False) -> dict:
-    """Supprime les documents importés, annotations et exports locaux.
+    """Delete the imported documents, annotations and local exports.
 
-    Par défaut, seuls les rapports agrégés (sans valeurs réelles) sont conservés.
-    Avec ``tout=True``, le dossier des rapports est aussi supprimé.
+    By default, only the aggregated reports (without real values) are kept.
+    With ``tout=True``, the reports folder is also deleted.
 
-    Arguments :
-        espace: Dossier de travail à purger.
-        tout: Supprime aussi le dossier ``rapports`` et le dossier racine s'il devient vide.
-        confirme: Confirmation explicite obligatoire pour lancer la suppression.
+    Arguments:
+        espace: Working folder to purge.
+        tout: Also delete the ``rapports`` folder and the root folder if it becomes empty.
+        confirme: Mandatory explicit confirmation to launch the deletion.
 
-    Retours :
-        Éléments supprimés, nombre de fichiers effacés, rapports conservés et
-        éléments restants dans l'espace.
+    Returns:
+        Deleted items, number of erased files, kept reports and remaining
+        items in the workspace.
 
-    Lève :
-        PurgeNonConfirmee: Si ``confirme`` est faux.
+    Raises:
+        PurgeNonConfirmee: If ``confirme`` is false.
     """
     if not confirme:
         raise PurgeNonConfirmee("La purge exige une confirmation explicite.")

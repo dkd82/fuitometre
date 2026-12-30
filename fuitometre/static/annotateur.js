@@ -1,9 +1,9 @@
 /*
- * Page locale d'annotation de Fuitomètre.
+ * Local annotation page for Fuitomètre.
  *
- * Le script gère les deux étapes imposées : relecture intégrale du texte brut,
- * puis correction des propositions du Sas. Toutes les requêtes restent sur
- * 127.0.0.1 et les positions sont exprimées en caractères, fin exclue.
+ * The script handles the two required stages: full reading of the raw text,
+ * then correction of the Sas proposals. All requests remain on
+ * 127.0.0.1 and positions are expressed in characters, end excluded.
  */
 "use strict";
 
@@ -21,7 +21,7 @@ const etat = {
   enregistrement: false,
 };
 
-/** Appelle une route JSON locale et remonte le message d'erreur du serveur. */
+/** Calls a local JSON route and surfaces the server's error message. */
 async function appelJson(url, options) {
   const reponse = await fetch(url, options);
   let corps = null;
@@ -38,31 +38,31 @@ async function appelJson(url, options) {
   return corps;
 }
 
-/** Tronque un texte à la longueur demandée pour les aperçus. */
+/** Truncates a text to the requested length for previews. */
 function extrait(texte, max) {
   const propre = String(texte || "").replace(/\s+/g, " ").trim();
   if (propre.length <= max) return propre;
   return propre.slice(0, max - 1) + "...";
 }
 
-/** Transforme un type technique (DATE_NAISSANCE) en libellé lisible. */
+/** Turns a technical type (DATE_NAISSANCE) into a readable label. */
 function libelleType(typ) {
   return String(typ).replaceAll("_", " ");
 }
 
-/** Affiche un message dans la zone de statut avec une classe éventuelle. */
+/** Displays a message in the status area with an optional class. */
 function afficherMessage(texte, classe) {
   const zone = $("message");
   zone.textContent = texte || "";
   zone.className = "message" + (classe ? " " + classe : "");
 }
 
-/** Trie les entités par position, puis par type. */
+/** Sorts entities by position, then by type. */
 function trierEntites() {
   etat.entites.sort((a, b) => a.debut - b.debut || a.fin - b.fin || a.type.localeCompare(b.type));
 }
 
-/** Retourne les types disponibles pour le document courant, triés alphabétiquement. */
+/** Returns the available types for the current document, sorted alphabetically. */
 function typesDisponibles() {
   const types = new Set();
   if (etat.resume && Array.isArray(etat.resume.types)) {
@@ -75,7 +75,7 @@ function typesDisponibles() {
   return [...types].sort();
 }
 
-/** Remplit une liste déroulante de types en conservant la valeur précédemment choisie. */
+/** Fills a type dropdown while preserving the previously selected value. */
 function remplirSelect(select, valeurs, valeurChoisie) {
   const precedente = select.value;
   select.replaceChildren();
@@ -94,7 +94,7 @@ function remplirSelect(select, valeurs, valeurChoisie) {
   }
 }
 
-/** Met à jour le compteur de progression et le nombre de documents restants. */
+/** Updates the progress counter and the number of remaining documents. */
 function majProgression() {
   const total = etat.docs.length;
   const relus = etat.docs.filter((d) => d.relu).length;
@@ -105,7 +105,7 @@ function majProgression() {
   $("compteur-liste").textContent = restants ? restants + " à relire" : (total ? "terminé" : "");
 }
 
-/** Affiche les PDF scannés, fichiers vides, erreurs et formats ignorés signalés à l'import. */
+/** Displays scanned PDFs, empty files, errors, and ignored formats flagged at import. */
 function majAlertes() {
   const zone = $("alertes");
   const elements = [];
@@ -139,7 +139,7 @@ function majAlertes() {
   zone.hidden = false;
 }
 
-/** Reconstruit la liste latérale des documents et leur statut de relecture. */
+/** Rebuilds the side list of documents and their review status. */
 function majListe() {
   const liste = $("liste-documents");
   liste.replaceChildren();
@@ -172,14 +172,14 @@ function majListe() {
   });
 }
 
-/** Indique si une entité provient telle quelle des propositions du Sas. */
+/** Indicates whether an entity comes as-is from the Sas proposals. */
 function estProposition(entite) {
   return (etat.doc.propositions || []).some(
     (p) => p.type === entite.type && p.debut === entite.debut && p.fin === entite.fin
   );
 }
 
-/** Réaffiche le texte annoté avec les passages surlignés et conserve le défilement. */
+/** Re-renders the annotated text with highlighted passages and preserves scroll position. */
 function renderZone() {
   if (!etat.doc) return;
   const zone = $("zone-texte");
@@ -206,7 +206,7 @@ function renderZone() {
   zone.scrollTop = defilement;
 }
 
-/** Convertit la sélection du navigateur en positions dans le texte du document. */
+/** Converts the browser selection into positions in the document text. */
 function lireSelectionTexte() {
   const zone = $("zone-texte");
   const selection = window.getSelection();
@@ -228,7 +228,7 @@ function lireSelectionTexte() {
   return { debut: debut, fin: fin };
 }
 
-/** Active ou désactive les boutons d'action selon le passage sélectionné. */
+/** Enables or disables the action buttons according to the selected passage. */
 function majBoutonsSelection() {
   if (etat.etape !== 2 || !etat.doc) return;
   const entites = etat.entites;
@@ -259,7 +259,7 @@ function majBoutonsSelection() {
   }
 }
 
-/** Réagit au changement de sélection du navigateur dans la zone de texte. */
+/** Reacts to browser selection changes within the text area. */
 function surSelectionChange() {
   if (etat.etape !== 2 || !etat.doc) return;
   const selection = lireSelectionTexte();
@@ -276,7 +276,7 @@ function surSelectionChange() {
   }
 }
 
-/** Sélectionne une entité existante par son index dans la liste courante. */
+/** Selects an existing entity by its index in the current list. */
 function choisirPassage(index) {
   if (!Number.isInteger(index) || index < 0 || index >= etat.entites.length) return;
   etat.selection = index;
@@ -287,7 +287,7 @@ function choisirPassage(index) {
   majBoutonsSelection();
 }
 
-/** Signale une modification et impose de reconfirmer la relecture avant l'enregistrement. */
+/** Flags a change and requires reconfirming the review before saving. */
 function marquerModifie(texte) {
   etat.modifie = true;
   $("confirme").checked = false;
@@ -295,7 +295,7 @@ function marquerModifie(texte) {
   afficherMessage(texte + " Modifications non enregistrées : pensez à enregistrer.", "");
 }
 
-/** Bascule entre l'étape de lecture du texte brut et l'étape de correction. */
+/** Switches between the raw text reading stage and the correction stage. */
 function afficherEtape(numero) {
   etat.etape = numero;
   $("etape-lecture").hidden = numero !== 1;
@@ -310,7 +310,7 @@ function afficherEtape(numero) {
   }
 }
 
-/** Met à jour l'en-tête du document : format, source, pages et statut. */
+/** Updates the document header: format, source, pages, and status. */
 function majEnteteDoc() {
   const index = etat.docs.findIndex((d) => d.id === etat.doc.id);
   $("doc-titre").textContent = "Document " + (index >= 0 ? index + 1 : "");
@@ -321,7 +321,7 @@ function majEnteteDoc() {
   statut.className = "statut" + (etat.doc.relu ? " relu" : "");
 }
 
-/** Charge un document et affiche l'étape adaptée à son statut de relecture. */
+/** Loads a document and displays the stage matching its review status. */
 async function ouvrirDocument(id) {
   const doc = await appelJson("/api/documents/" + encodeURIComponent(id));
   etat.doc = doc;
@@ -349,7 +349,7 @@ async function ouvrirDocument(id) {
   majListe();
 }
 
-/** Demande confirmation si besoin avant de changer de document. */
+/** Requests confirmation if needed before changing documents. */
 async function demanderOuverture(id) {
   if (etat.doc && etat.doc.id === id) return;
   if (etat.modifie) {
@@ -363,7 +363,7 @@ async function demanderOuverture(id) {
   }
 }
 
-/** Charge l'état de la relecture, la liste des documents et ouvre le premier à relire. */
+/** Loads the review state and the document list, and opens the first one to review. */
 async function initialiser() {
   const [resume, liste] = await Promise.all([
     appelJson("/api/etat"),

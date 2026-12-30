@@ -1,12 +1,11 @@
-"""Détection des données à masquer : règles vérifiables et modèle de langue français.
+"""Detection of data to mask: verifiable rules and French language model.
 
-Le détecteur combine des expressions régulières à clé vérifiable (NIR, IBAN,
-Luhn), un pack de dictionnaires et de motifs YAML, des règles de repérage des
-personnes adaptées au français et, s'il est installé, le modèle spaCy
-``fr_core_news_md``. Les entités retenues sont ordonnées par priorité puis
-fusionnées pour éviter les chevauchements.
+The detector combines regular expressions with verifiable keys (NIR, IBAN,
+Luhn), a pack of dictionaries and YAML patterns, French-specific person
+detection rules and, if installed, the spaCy model ``fr_core_news_md``.
+Retained entities are ordered by priority then merged to avoid overlaps.
 
-Exemple :
+Example:
     >>> detecteur = Detecteur("rh")
     >>> detecteur.detecte("Bonjour Marie Dupont")
 """
@@ -26,30 +25,30 @@ PACKS = Path(__file__).parent / "packs"
 
 @dataclass(frozen=True)
 class Entite:
-    """Portion de texte reconnue comme donnée à masquer.
+    """Text span recognized as data to mask.
 
-    Attributes :
-        debut: Position de départ en caractères, incluse.
-        fin: Position de fin en caractères, exclue.
-        type: Type d'entité (``PERSONNE``, ``EMAIL``, ``IBAN``, etc.).
-        priorite: Priorité de la règle ; plus elle est haute, plus la détection est sûre.
+    Attributes:
+        debut: Starting character position, inclusive.
+        fin: Ending character position, exclusive.
+        type: Entity type (``PERSONNE``, ``EMAIL``, ``IBAN``, etc.).
+        priorite: Rule priority; the higher it is, the more reliable the detection.
     """
 
     debut: int
     fin: int
     type: str
-    priorite: int  # plus grand = plus sûr
+    priorite: int  # higher = more reliable
 
 
-# --- Contrôles de clé : ils évitent de masquer n'importe quelle suite de chiffres ---
+# --- Key checks: they avoid masking any arbitrary sequence of digits ---
 
 def _chiffres(s: str) -> str:
-    """Ne conserve que les chiffres d'une chaîne."""
+    """Keeps only the digits of a string."""
     return re.sub(r"\D", "", s)
 
 
 def nir_valide(s: str) -> bool:
-    """Vérifie la longueur et la clé de contrôle d'un numéro de sécurité sociale."""
+    """Checks the length and check key of a social security number."""
     b = re.sub(r"[\s.\-]", "", s).upper()
     if len(b) != 15:
         return False
@@ -58,7 +57,7 @@ def nir_valide(s: str) -> bool:
 
 
 def iban_valide(s: str) -> bool:
-    """Vérifie la clé de contrôle modulo 97 d'un IBAN."""
+    """Checks the modulo 97 check key of an IBAN."""
     b = re.sub(r"\s", "", s).upper()
     if not 15 <= len(b) <= 34:
         return False
@@ -66,7 +65,7 @@ def iban_valide(s: str) -> bool:
 
 
 def luhn(s: str) -> bool:
-    """Vérifie la somme de contrôle de Luhn, utilisée pour les SIRET et les cartes."""
+    """Checks the Luhn checksum, used for SIRET numbers and cards."""
     total = 0
     for i, c in enumerate(reversed(_chiffres(s))):
         n = int(c) * (2 if i % 2 else 1)
@@ -78,12 +77,12 @@ MOIS = r"(?:janvier|février|fevrier|mars|avril|mai|juin|juillet|août|aout|sept
 DATE = rf"(?:\d{{1,2}}\s*[/.\-]\s*\d{{1,2}}\s*[/.\-]\s*\d{{2,4}}|\d{{1,2}}(?:er)?\s+{MOIS}\s+\d{{4}}|\d{{4}}-\d{{2}}-\d{{2}})"
 S = r"[ \u00a0\u202f.\-]?"
 
-# (type, motif, contrôle, priorité). Si le motif a un groupe, seul le groupe est masqué.
+# (type, pattern, check, priority). If the pattern has a group, only the group is masked.
 REGLES = [
     ("EMAIL", re.compile(r"[\w.+\-]+\s?@\s?[\w\-]+(?:\.[\w\-]+)+"), None, 100),
     ("IBAN", re.compile(r"\b[A-Z]{2}\d{2}(?:[ \u00a0]?[A-Z0-9]){11,30}\b"), iban_valide, 100),
     ("NIR", re.compile(rf"\b[12]{S}\d{{2}}{S}\d{{2}}{S}(?:\d{{2}}|2[AB]){S}\d{{3}}{S}\d{{3}}{S}\d{{2}}\b"), nir_valide, 100),
-    # Numéro annoncé comme NIR mais clé fausse ou absente : on masque quand même.
+    # Number announced as NIR but with a wrong or missing key: we mask it anyway.
     ("NIR", re.compile(r"(?i:s[ée]curit[ée] sociale|\bNIR|n° ?s[ée]cu)[^\d\n]{0,20}([12][\d \u00a0.\-]{11,24}\d)"), None, 99),
     ("TELEPHONE", re.compile(r"(?<![\d+])(?:(?:\+|00)\s?33\s?(?:\(0\)\s?)?|0)[1-9](?:[ \u00a0\u202f.\-/]?\d{2}){4}(?!\d)"), None, 90),
     ("SIRET", re.compile(r"\b\d{3}[ \u00a0]?\d{3}[ \u00a0]?\d{3}[ \u00a0]?\d{5}\b"), luhn, 80),
@@ -126,7 +125,7 @@ Bruno Thierry Didier Pascal Gilles Yves Denis Serge Claude Dominique Hélène An
 Audrey Laetitia Mélanie Amandine Charlotte Juliette Margaux Eva Zoé Lina Benoît Cédric Damien Fabien Florian Gaël Grégory
 Jérémy Jonathan Ludovic Mathieu Matthieu Quentin Rémi Simon Tristan Xavier Yann Brigitte Annie Jacqueline Colette""".split())
 
-# Prénoms qui sont aussi des mots : ignorés quand ils sont écrits en minuscules.
+# First names that are also words: ignored when written in lowercase.
 AMBIGUS = {"Marie", "Pierre", "Claire", "Jade", "Eva", "Victor", "Marin", "Ali", "Awa"}
 
 FONCTIONS = {"directeur", "directrice", "responsable", "service", "société", "contrat", "salarié", "salariée", "président",
@@ -139,7 +138,7 @@ FONCTIONS = {"directeur", "directrice", "responsable", "service", "société", "
 
 @lru_cache(maxsize=1)
 def _modele():
-    """Charge spaCy s'il est installé. Sans lui, seules les règles s'appliquent."""
+    """Loads spaCy if installed. Without it, only the rules apply."""
     try:
         import spacy
         return spacy.load("fr_core_news_md", disable=["parser", "lemmatizer", "attribute_ruler"])
@@ -148,15 +147,15 @@ def _modele():
 
 
 class Detecteur:
-    """Détecteur de données personnelles chargé depuis un pack YAML.
+    """Personal data detector loaded from a YAML pack.
 
-    Arguments :
-        pack: Nom du pack dans ``sas/packs`` ou chemin d'un fichier YAML.
-        modele: Active le modèle spaCy s'il est installé.
+    Arguments:
+        pack: Pack name in ``sas/packs`` or path to a YAML file.
+        modele: Enables the spaCy model if installed.
     """
 
     def __init__(self, pack: str = "rh", modele: bool = True):
-        """Charge le pack, compile ses motifs et initialise le modèle si disponible."""
+        """Loads the pack, compiles its patterns and initializes the model if available."""
         chemin = Path(pack) if pack.endswith((".yaml", ".yml")) else PACKS / f"{pack}.yaml"
         conf = yaml.safe_load(chemin.read_text(encoding="utf-8")) or {}
         self.pack = conf.get("nom", pack)
@@ -172,16 +171,16 @@ class Detecteur:
 
     @property
     def mode(self) -> str:
-        """Description lisible du mode de détection actif."""
+        """Human-readable description of the active detection mode."""
         return "règles + modèle français" if self.nlp else "règles seules"
 
-    # --- personnes ---
+    # --- persons ---
     def _nettoie(self, texte: str, d: int, f: int, sur: bool = False):
-        """Retire des bords les mots qui ne sont pas des noms."""
+        """Removes words that are not names from the edges."""
         mots = [(m.start() + d, m.end() + d) for m in re.finditer(r"[^\s,;:()]+", texte[d:f])]
 
         def inutile(a, b):
-            """Indique si un mot aux bords n'a pas sa place dans un nom de personne."""
+            """Indicates whether a word at the edges does not belong in a person name."""
             w = texte[a:b].strip(".").casefold()
             if sur and w in PARTICULE and len(mots) > 1:
                 return False
@@ -189,7 +188,7 @@ class Detecteur:
         minuscules = texte[d:f].islower()
 
         def bas(m):
-            """Indique si un mot est en minuscules alors que le texte d'origine est en majuscules."""
+            """Indicates whether a word is lowercase while the original text is uppercase."""
             return not minuscules and not re.search(rf"[{MAJ}]", texte[slice(*m)])
         while mots and (inutile(*mots[0]) or bas(mots[0]) and len(mots) == 1):
             mots.pop(0)
@@ -205,7 +204,7 @@ class Detecteur:
         return d, f
 
     def _personnes(self, texte: str) -> list[Entite]:
-        """Repère les noms de personnes par règles contextuelles, prénoms connus et modèle spaCy."""
+        """Finds person names using contextual rules, known first names and the spaCy model."""
         spans: list[tuple[int, int, int]] = []
         for motif, prio in ((TITRE, 75), (ETIQUETTE, 74), (SOUSSIGNE, 74), (SALUTATION, 72), (SIGNATURE, 72), (LIGNE_FINALE, 71)):
             spans += [(*m.span(1), prio) for m in motif.finditer(texte)]
@@ -214,7 +213,7 @@ class Detecteur:
         for m in ENTETE_MAIL.finditer(texte):
             if len(m.group(1).split()) <= 4 and all(frequence(w) < 5.5 for w in m.group(1).split() if w.casefold() not in PARTICULE):
                 spans.append((*m.span(1), 73))
-        # Prénom connu : « Fleur Boucher », ou « Fleur » avec majuscule en milieu de phrase.
+        # Known first name: "Fleur Boucher", or "Fleur" capitalized mid-sentence.
         for m in re.finditer(rf"(?<![\w@.]){NOM}", texte):
             mots = re.split(r"[ \u00a0]", m.group())
             noms = [w for w in mots if est_prenom(w) and w.casefold() not in FONCTIONS | self.exclus]
@@ -224,7 +223,7 @@ class Detecteur:
             sur = any(w in PRENOMS or w.capitalize() in PRENOMS or frequence(w) < 3.5 for w in noms)
             if sur or milieu or (len(mots) > 1 and any(frequence(w) < 4.5 for w in mots)):
                 spans.append((*m.span(), 70))
-        # Libellé quelconque suivi d'un nom : « Convoqué : LORIS BERGER ».
+        # Any label followed by a name: "Convoqué : LORIS BERGER".
         for m in APRES_DEUX_POINTS.finditer(texte):
             mots = [w for w in re.split(r"[ \u00a0]", m.group(1)) if w.casefold() not in PARTICULE]
             if mots and min(map(frequence, mots)) < (3.3 if len(mots) > 1 else 2.6) and not any(w.casefold() in self.exclus for w in mots):
@@ -241,19 +240,19 @@ class Detecteur:
                     continue
                 if (n := self._nettoie(texte, a, b, p >= 70)):
                     a, b = n
-                    # Le nom continue souvent après ce que le modèle a vu : « Karim » + « Le Goff ».
+                    # The name often continues after what the model saw: "Karim" + "Le Goff".
                     if p < 70 and (m := SUITE.match(texte, b)):
                         a, b = self._nettoie(texte, a, m.end(), True) or n
                     res.append(Entite(a, b, "PERSONNE", p))
-        # Énumérations : « Rose, Sékou et Okafor ».
-        for e in res:  # la liste s'allonge pendant le parcours, pour suivre toute l'énumération
+        # Enumerations: "Rose, Sékou et Okafor".
+        for e in res:  # the list grows during iteration, to follow the whole enumeration
             if (m := VOISIN.match(texte, e.fin)) and (n := self._nettoie(texte, *m.span(1), True)):
                 if min(map(frequence, texte[slice(*n)].split())) < 3.6 and not any(x.debut <= n[0] and n[1] <= x.fin for x in res):
                     res.append(Entite(*n, "PERSONNE", 60))
         return res
 
     def _plausible(self, texte: str, d: int, f: int) -> bool:
-        """Écarte les mots courants pris pour des noms, comme « Candidature » en début de ligne."""
+        """Discards common words mistaken for names, such as "Candidature" at the start of a line."""
         mots = [w for w in re.findall(r"[\w'’\-]+", texte[d:f]) if w.casefold() not in PARTICULE]
         if any(est_prenom(w) for w in mots):
             return True
@@ -264,7 +263,7 @@ class Detecteur:
 
     @staticmethod
     def _colonnes(texte: str) -> list[tuple[int, int, int]]:
-        """Tableaux : masque les colonnes dont l'en-tête annonce un nom."""
+        """Tables: masks the columns whose header announces a name."""
         res, pos, cols, sep = [], 0, [], ""
         for ligne in texte.split("\n"):
             if cols and ligne.count(sep) >= max(cols):
@@ -286,7 +285,7 @@ class Detecteur:
 
     @staticmethod
     def _minuscules(texte: str) -> list[tuple[int, int, int]]:
-        """Messages écrits sans majuscules : « salut loris, vu avec sékou koné »."""
+        """Messages written without capitals: "salut loris, vu avec sékou koné"."""
         res = []
         mots = list(MOT_MIN.finditer(texte))
         for i, m in enumerate(mots):
@@ -305,11 +304,11 @@ class Detecteur:
 
     @staticmethod
     def _coupe_lignes(texte, d, f):
-        """Découpe un intervalle aux séparateurs de lignes, de colonnes et de parenthèses."""
+        """Splits a span at line, column, and parenthesis separators."""
         return [(m.start() + d, m.end() + d) for m in re.finditer(r"[^\n:;|()<>/]+", texte[d:f])]
 
     def _propage(self, texte: str, personnes: list[Entite]) -> list[Entite]:
-        """Un nom repéré une fois est masqué partout, même seul ou en majuscules."""
+        """A name found once is masked everywhere, even alone or in uppercase."""
         parties, courts = set(), set()
         for e in personnes:
             mots = re.split(r"[ \u00a0]", texte[e.debut:e.fin])
@@ -326,13 +325,13 @@ class Detecteur:
             alt = "|".join(re.escape(p) for p in sorted(parties, key=len, reverse=True))
             res = [Entite(*m.span(), "PERSONNE", 76 if " " in m.group() else 40) for m in re.finditer(rf"(?<![\w@])(?:{alt})(?![\w@])", texte, re.I)
                    if m.group()[0].isupper() or " " in m.group() or frequence(m.group()) < 3.6]
-        if courts:  # « Li », « Bo » : casse exacte, pour ne pas toucher aux mots ordinaires
+        if courts:  # "Li", "Bo": exact case, so as not to touch ordinary words
             res += [Entite(*m.span(), "PERSONNE", 40) for m in re.finditer(rf"(?<![\w@])(?:{'|'.join(courts)})(?![\w@'’])", texte)]
         return res
 
-    # --- ensemble ---
+    # --- combined ---
     def structurees(self, texte: str) -> list[Entite]:
-        """Applique les règles structurées (e-mail, IBAN, NIR, téléphone, adresse, etc.)."""
+        """Applies structured rules (email, IBAN, NIR, phone, address, etc.)."""
         res = []
         for typ, motif, controle, prio in self.regles:
             for m in motif.finditer(texte):
@@ -342,7 +341,7 @@ class Detecteur:
         return res
 
     def doutes(self, masque: str) -> list[str]:
-        """Mots restés en clair qui pourraient être des noms : prénoms possibles et mots très rares."""
+        """Words left in clear that could be names: possible first names and very rare words."""
         reste = re.sub(r"\[[^\[\]\n]{1,60}\]", " ", masque)
         vus = {}
         for m in re.finditer(rf"(?<![\w@.])[{MAJ}{MIN}][{MAJ}{MIN}'’\-]{{2,}}(?![\w@])", reste):
@@ -351,12 +350,12 @@ class Detecteur:
                 continue
             f, avant = frequence(w), reste[max(0, m.start() - 12):m.start()]
             if w[0].isupper():
-                # Majuscule en milieu de phrase, ou seul mot d'une case de tableau ou d'une ligne de liste.
+                # Capitalized mid-sentence, or the only word in a table cell or list line.
                 milieu = re.search(rf"[{MIN},][ \u00a0]+$", avant)
                 isole = re.search(r"(?:^|[:;|(\n\-\t])[ \u00a0]*$", avant) and re.match(rf"[ \u00a0]*(?:$|[;|(\n\t,.])", reste[m.end():])
                 suspect = est_prenom(w) or f < (4.4 if milieu or isole else 2.4)
             else:
-                # Nom sans article après une préposition : « vu avec perle ».
+                # Name without an article after a preposition: "vu avec perle".
                 direct = re.search(r"(?i)(?:\b(?:avec|salut|hello|bonjour|chez|voir|merci))[ \u00a0]+$", avant)
                 suspect = est_prenom(w) and f < 5 or f < (4.6 if direct else 2.0)
             if suspect:
@@ -364,17 +363,17 @@ class Detecteur:
         return list(vus.values())
 
     def detecte(self, texte: str) -> list[Entite]:
-        """Détecte toutes les entités d'un texte, sans chevauchement.
+        """Detects all entities in a text, without overlap.
 
-        Les règles structurées et les personnes sont fusionnées par priorité,
-        les chevauchements sont résolus en conservant la couverture la plus large,
-        puis les noms adjacents sont réunis en une seule entité.
+        Structured rules and persons are merged by priority,
+        overlaps are resolved by keeping the widest coverage,
+        then adjacent names are joined into a single entity.
 
-        Arguments :
-            texte: Texte brut à analyser.
+        Arguments:
+            texte: Raw text to analyze.
 
-        Retours :
-            Entités triées par position croissante.
+        Returns:
+            Entities sorted by increasing position.
         """
         pers = self._personnes(texte)
         toutes = self.structurees(texte) + pers + self._propage(texte, pers)
@@ -385,7 +384,7 @@ class Detecteur:
             if not conflits:
                 gardees.append(e)
                 continue
-            # Chevauchement : on masque aussi ce qui dépasse, jamais l'inverse.
+            # Overlap: we also mask what overhangs, never the opposite.
             pos = e.debut
             for g in sorted(conflits, key=lambda x: x.debut) + [Entite(e.fin, e.fin, "", 0)]:
                 a, b = pos, min(g.debut, e.fin)
@@ -399,7 +398,7 @@ class Detecteur:
                 if b - a >= 2 and any(c.isupper() for c in texte[a:b]):
                     gardees.append(Entite(a, b, e.type, e.priorite))
         gardees.sort(key=lambda e: e.debut)
-        fusion: list[Entite] = []  # « Aïssatou » + « N'Diaye » = une seule personne
+        fusion: list[Entite] = []  # "Aïssatou" + "N'Diaye" = a single person
         for e in gardees:
             p = fusion[-1] if fusion else None
             if p and p.type == e.type == "PERSONNE" and texte[p.fin:e.debut] in (" ", "\u00a0"):

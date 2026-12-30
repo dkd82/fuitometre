@@ -1,0 +1,29 @@
+# Changelog
+
+All notable changes to this project are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+## [0.1.0] - 2026-12-30
+
+Initial release of the local residual leak measurement tool.
+
+### Added
+
+- Canonical `fuitometre` package and CLI: `importer`, `annoter`, `exporter`, `rapport`, `purger` and `demo`.
+- Local import of TXT, DOCX, text PDF and EML files, with scanned PDFs, empty files, unreadable files and unsupported formats reported explicitly.
+- Local annotation page served on `127.0.0.1`, requiring full raw-text review before showing Sas proposals, with add, remove and retype actions.
+- Strict review tracking: export and report refuse incomplete reviews unless `--partiel` is passed.
+- JSONL export compatible with `python -m sas.banc --docs`.
+- Aggregated HTML and JSON report for IT security and the DPO: leak rate, 95% Wilson confidence interval, results by data type and format, additional indicators and limitations, with no real values, file names or document identifiers.
+- One-command fictitious demo and explicit purge command.
+- Fictitious example corpus and sample report in `exemples/fuitometre/`.
+- Static French showcase site in `site/` with Open Graph image, one-page annotator guide PDF and deployment configuration.
+- Compatibility aliases for `python -m sas.mesure` and `sas.mesure.*`.
+- French and English documentation, Apache-2.0 license and contribution files.
+
+[Unreleased]: https://github.com/dkd82/fuitometre/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/dkd82/fuitometre/releases/tag/v0.1.0

@@ -1,12 +1,11 @@
-"""Rapport agrégé pour la DSI et le DPO.
+"""Aggregated report for the IT department and the DPO.
 
-Le rapport ne contient que des comptes et des taux : aucune valeur réelle, aucun
-identifiant de document et aucun nom de fichier source. Il combine le taux de
-fuite global avec un intervalle de confiance de Wilson à 95 %, les résultats par
-type de donnée et par format, des indicateurs complémentaires et les limites de
-la mesure.
+The report contains only counts and rates: no real value, no document
+identifier and no source file name. It combines the overall leak rate with a
+95% Wilson confidence interval, the results by data type and by format,
+complementary indicators and the limits of the measurement.
 
-Exemple :
+Example:
     >>> from fuitometre.rapport import generer_rapport
     >>> sortie = generer_rapport("espace-fuitometre")
     >>> sortie["statistiques"]["taux_fuite"]["taux_pourcent"]
@@ -33,7 +32,7 @@ FICHIER_RAPPORT = "rapport-fuitometre.html"
 
 
 def _pourcent(numerateur: float, denominateur: float) -> float | None:
-    """Calcule un pourcentage arrondi à deux décimales, ou ``None`` si le dénominateur est nul."""
+    """Compute a percentage rounded to two decimals, or ``None`` if the denominator is zero."""
     if not denominateur:
         return None
     return round(100.0 * numerateur / denominateur, 2)
@@ -45,18 +44,18 @@ def construire_statistiques(
     partiel: bool = False,
     fictif: bool = False,
 ) -> dict:
-    """Calcule les agrégats du rapport à partir des annotations relues.
+    """Compute the report aggregates from the reviewed annotations.
 
-    Arguments :
-        espace: Dossier de travail contenant les documents et leurs annotations.
-        pack: Pack de détection à rejouer, ou ``None`` pour reprendre celui de l'import.
-        partiel: Accepte un rapport limité aux documents déjà relus.
-        fictif: Ajoute la mention « Exemple fictif » au rapport produit.
+    Arguments:
+        espace: Working folder containing the documents and their annotations.
+        pack: Detection pack to replay, or ``None`` to reuse the one from the import.
+        partiel: Accept a report limited to the documents already reviewed.
+        fictif: Add the "Exemple fictif" mention to the produced report.
 
-    Retours :
-        Dictionnaire sérialisable en JSON contenant le périmètre, le taux de fuite
-        avec son intervalle de confiance, les résultats par type et par format, et
-        les indicateurs complémentaires.
+    Returns:
+        JSON-serializable dictionary containing the scope, the leak rate with
+        its confidence interval, the results by type and by format, and the
+        complementary indicators.
     """
     manifeste = lire_manifeste(espace)
     docs, restants = _documents_annotes(espace, partiel=partiel)
@@ -148,24 +147,24 @@ def construire_statistiques(
 
 
 def _pc(valeur: float | None) -> str:
-    """Formate un pourcentage à la française avec une décimale."""
+    """Format a percentage in French style with one decimal."""
     if valeur is None:
         return "sans objet"
     return f"{valeur:.1f} %".replace(".", ",")
 
 
 def _entier(valeur: int) -> str:
-    """Formate un entier avec un espace fine insécable comme séparateur de milliers."""
+    """Format an integer with a narrow no-break space as thousands separator."""
     return f"{valeur:,}".replace(",", "\u202f")
 
 
 def _intervalle(ic: list[float]) -> str:
-    """Formate les bornes d'un intervalle de confiance en français."""
+    """Format the bounds of a confidence interval in French."""
     return f"{ic[0]:.1f} % à {ic[1]:.1f} %".replace(".", ",")
 
 
 def _lignes_types(stats: dict) -> str:
-    """Construit les lignes HTML du tableau par type de donnée."""
+    """Build the HTML rows of the table by data type."""
     lignes = []
     for t in stats["par_type"]:
         lignes.append(
@@ -182,7 +181,7 @@ def _lignes_types(stats: dict) -> str:
 
 
 def _lignes_formats(stats: dict) -> str:
-    """Construit les lignes HTML du tableau par format de fichier."""
+    """Build the HTML rows of the table by file format."""
     lignes = []
     for f in stats["par_format"]:
         lignes.append(
@@ -200,7 +199,7 @@ def _lignes_formats(stats: dict) -> str:
 
 
 def _liste_limites(stats: dict) -> str:
-    """Construit la liste HTML des limites qui s'appliquent à la mesure."""
+    """Build the HTML list of the limits that apply to the measurement."""
     d = stats["documents"]
     limites = [
         ("L'échantillon est celui qui a été fourni et annoté ; il n'est pas nécessairement représentatif de "
@@ -239,13 +238,13 @@ def _liste_limites(stats: dict) -> str:
 
 
 def rendre_rapport_html(stats: dict) -> str:
-    """Produit le HTML final à partir des seuls agrégats.
+    """Produce the final HTML from the aggregates only.
 
-    Arguments :
-        stats: Dictionnaire renvoyé par :func:`construire_statistiques`.
+    Arguments:
+        stats: Dictionary returned by :func:`construire_statistiques`.
 
-    Retours :
-        Document HTML autonome, sans ressource externe ni valeur réelle.
+    Returns:
+        Standalone HTML document, with no external resource and no real value.
     """
     t = stats["taux_fuite"]
     d = stats["documents"]
@@ -366,17 +365,17 @@ def generer_rapport(
     partiel: bool = False,
     fictif: bool = False,
 ) -> dict:
-    """Écrit le rapport HTML et son équivalent JSON agrégé.
+    """Write the HTML report and its aggregated JSON equivalent.
 
-    Arguments :
-        espace: Dossier de travail à analyser.
-        sortie: Chemin du fichier HTML, ou ``None`` pour le dossier ``rapports`` de l'espace.
-        pack: Pack de détection à rejouer, ou ``None`` pour celui de l'import.
-        partiel: Accepte un rapport limité aux documents relus.
-        fictif: Ajoute la mention « Exemple fictif ».
+    Arguments:
+        espace: Working folder to analyze.
+        sortie: Path of the HTML file, or ``None`` for the ``rapports`` folder of the workspace.
+        pack: Detection pack to replay, or ``None`` for the one from the import.
+        partiel: Accept a report limited to the reviewed documents.
+        fictif: Add the "Exemple fictif" mention.
 
-    Retours :
-        Chemins du HTML et du JSON produits, avec leurs statistiques.
+    Returns:
+        Paths of the produced HTML and JSON files, with their statistics.
     """
     stats = construire_statistiques(espace, pack=pack, partiel=partiel, fictif=fictif)
     if sortie is None:

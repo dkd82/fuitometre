@@ -1,0 +1,64 @@
+[build-system]
+requires = ["setuptools>=77", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "fuitometre"
+version = "0.1.0"
+description = "Local-first measurement of residual leaks left by a pseudonymization pipeline."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+authors = [{ name = "Fuitomètre contributors" }]
+keywords = ["privacy", "pseudonymization", "data-protection", "leak-measurement", "local-first"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Legal Industry",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Security",
+]
+dependencies = [
+    "fastapi==0.170.4",
+    "uvicorn==0.58.0",
+    "httpx==0.29.0",
+    "PyYAML==6.0.5",
+    "spacy==3.8.21",
+    "wordfreq==3.1.1",
+    "fr_core_news_md @ https://github.com/explosion/spacy-models/releases/download/fr_core_news_md-3.8.0/fr_core_news_md-3.8.0-py3-none-any.whl",
+    "pypdf==6.21.4",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.0",
+    "ruff>=0.4",
+]
+assets = [
+    "reportlab>=4.0",
+    "Pillow>=10.0",
+]
+
+[project.urls]
+Homepage = "https://fuitometre.optidata-services.com"
+Repository = "https://github.com/dkd82/fuitometre"
+Issues = "https://github.com/dkd82/fuitometre/issues"
+
+[tool.setuptools.packages.find]
+include = ["fuitometre*", "sas*"]
+
+[tool.setuptools.package-data]
+fuitometre = ["static/*"]
+sas = ["packs/*.yaml", "lexiques/*.txt", "static/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"

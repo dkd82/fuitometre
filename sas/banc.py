@@ -1,14 +1,14 @@
-"""Banc de preuve : mesure ce qui fuit après masquage et écrit un rapport.
+"""Proof benchmark: measures what leaks after masking and writes a report.
 
-Le banc rejoue le Sas sur un jeu de documents annotés, compare le texte masqué
-aux données qui devaient disparaître, puis calcule le taux de fuite, son
-intervalle de confiance de Wilson à 95 %, les résultats par type et par format.
-Il sert aussi à produire les rapports des jeux de contrôle fictifs.
+The benchmark replays Sas on a set of annotated documents, compares the masked
+text with the data that should have disappeared, then computes the leak rate,
+its 95% Wilson confidence interval, and the results by type and by format.
+It is also used to produce the reports of the fictional control sets.
 
 ::
 
-    python -m sas.banc                       # documents RH fictifs
-    python -m sas.banc --docs annotes.jsonl  # vos documents annotés
+    python -m sas.banc                       # fictional HR documents
+    python -m sas.banc --docs annotes.jsonl  # your annotated documents
 """
 from __future__ import annotations
 
@@ -30,20 +30,20 @@ PARTICULES = {"des", "les", "rue", "place", "avenue", "chemin", "allée", "bis"}
 
 
 def mots(s: str) -> Counter:
-    """Compte les mots d'au moins deux caractères d'un texte."""
+    """Counts words of at least two characters in a text."""
     return Counter(re.findall(r"\w{2,}", s))
 
 
 def evalue(docs: list[dict], det: Detecteur) -> dict:
-    """Mesure les fuites résiduelles du Sas sur une liste de documents annotés.
+    """Measures residual leaks from Sas on a list of annotated documents.
 
-    Arguments :
-        docs: Documents annotés ``{"id", "texte", "format", "entites"}``.
-        det: Détecteur à rejouer sur chaque texte.
+    Arguments:
+        docs: Annotated documents ``{"id", "texte", "format", "entites"}``.
+        det: Detector to replay on each text.
 
-    Retours :
-        Compteurs agrégés de documents, fuites, taux par type, formats, temps,
-        masquages inutiles, restaurations exactes et alertes.
+    Returns:
+        Aggregated counters for documents, leaks, rates by type, formats, time,
+        unnecessary maskings, exact restorations, and alerts.
     """
     total, rates, fuites, temps = Counter(), Counter(), [], []
     exacts = bloques = trop = jetons = 0
@@ -51,7 +51,7 @@ def evalue(docs: list[dict], det: Detecteur) -> dict:
     signales = alertes = mots_doute = 0
     for doc in docs:
         t, ents = doc["texte"], sorted(doc["entites"], key=lambda e: e["debut"])
-        # Texte idéal : toutes les données annotées retirées.
+        # Ideal text: all annotated data removed.
         ideal, pos = "", 0
         for e in ents:
             ideal += t[pos:e["debut"]] + " "
@@ -64,11 +64,11 @@ def evalue(docs: list[dict], det: Detecteur) -> dict:
         try:
             sortie = coffre.masque([t])[0]
         except FuiteDetectee:
-            bloques += 1  # rien n'est parti : ce n'est pas une fuite
+            bloques += 1  # nothing was sent: this is not a leak
             continue
         temps.append((time.perf_counter() - debut) * 1000)
         exacts += coffre.restaure(sortie) == t
-        reste = mots(JETON.sub(" ", sortie)) - ideal  # mots présents en trop = morceaux de données
+        reste = mots(JETON.sub(" ", sortie)) - ideal  # extra words present = fragments of data
         perdues, doutes = [], {d.casefold() for d in det.doutes(sortie)}
         restants = set()
         for e in ents:
@@ -82,7 +82,7 @@ def evalue(docs: list[dict], det: Detecteur) -> dict:
         alertes += bool(doutes)
         mots_doute += len(doutes)
         if perdues:
-            signales += restants <= vus | {"de", "du", "le", "la", "dos", "el"}  # chaque morceau oublié est signalé
+            signales += restants <= vus | {"de", "du", "le", "la", "dos", "el"}  # each forgotten fragment is flagged
             fuites.append((doc["id"], perdues))
             touches[doc.get("format", "")] += 1
         for v in coffre.valeur_de.values():
@@ -94,15 +94,15 @@ def evalue(docs: list[dict], det: Detecteur) -> dict:
 
 
 def wilson(k: int, n: int) -> tuple[float, float]:
-    """Intervalle de confiance à 95 % sur une proportion.
+    """95% confidence interval for a proportion.
 
-    Arguments :
-        k: Nombre de documents avec fuite.
-        n: Nombre total de documents analysés.
+    Arguments:
+        k: Number of documents with a leak.
+        n: Total number of documents analyzed.
 
-    Retours :
-        Bornes inférieure et supérieure de l'intervalle de Wilson en pourcentage,
-        bornées à ``[0, 100]``. Renvoie ``(0, 0)`` si ``n`` est nul.
+    Returns:
+        Lower and upper bounds of the Wilson interval as a percentage,
+        clamped to ``[0, 100]``. Returns ``(0, 0)`` if ``n`` is zero.
     """
     if not n:
         return 0, 0
@@ -112,20 +112,20 @@ def wilson(k: int, n: int) -> tuple[float, float]:
 
 
 def pc(k, n):
-    """Formate une proportion en pourcentage à la française, ou ``sans objet`` si ``n`` est nul."""
+    """Formats a proportion as a French-style percentage, or ``sans objet`` if ``n`` is zero."""
     return f"{100 * k / n:.1f} %".replace(".", ",") if n else "sans objet"
 
 
 def rapport(res: dict[str, dict], principal: str, fictif: bool) -> str:
-    """Produit le rapport HTML du banc à partir des résultats de :func:`evalue`.
+    """Produces the benchmark HTML report from the results of :func:`evalue`.
 
-    Arguments :
-        res: Résultats indexés par nom de configuration.
-        principal: Nom de la configuration mise en avant.
-        fictif: Autorise l'affichage d'exemples de valeurs non masquées.
+    Arguments:
+        res: Results indexed by configuration name.
+        principal: Name of the configuration highlighted.
+        fictif: Allows displaying examples of unmasked values.
 
-    Retours :
-        Document HTML autonome contenant le taux, les tableaux et les limites.
+    Returns:
+        Standalone HTML document containing the rate, tables, and limitations.
     """
     r = res[principal]
     k, n = len(r["fuites"]), r["docs"]
@@ -171,7 +171,7 @@ def rapport(res: dict[str, dict], principal: str, fictif: bool) -> str:
 
 
 def main():
-    """Point d'entrée de ``python -m sas.banc`` : évalue un JSONL ou les jeux fictifs."""
+    """Entry point of ``python -m sas.banc``: evaluates a JSONL file or the fictional sets."""
     a = argparse.ArgumentParser()
     a.add_argument("--docs", help="fichier JSONL : {id, texte, entites:[{type, debut, fin}]}")
     a.add_argument("--pack", default="rh")
