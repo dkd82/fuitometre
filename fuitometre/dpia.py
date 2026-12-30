@@ -20,6 +20,21 @@ def _pc(valeur: float | None) -> str:
     return "sans objet" if valeur is None else f"{valeur:.1f} %".replace(".", ",")
 
 
+def _texte_annotation(stats: dict) -> str:
+    """Describe how many annotators reviewed and how much they agree."""
+    annotation = stats.get("annotation") or {}
+    accords = annotation.get("accords") or []
+    if not accords:
+        return "un annotateur"
+    morceaux = []
+    for a in accords:
+        kappa = "sans objet" if a["kappa"] is None else f"{a['kappa']:.2f}".replace(".", ",")
+        morceaux.append(f"{a['annotateurs'][0]} et {a['annotateurs'][1]} : kappa {kappa} ({a['interpretation']})")
+    reference = {"union": "union des annotations", "intersection": "intersection des annotations"}.get(
+        annotation.get("reference"), "annotations d'un annotateur")
+    return f"{annotation['annotateurs_actifs']} annotateurs, référence : {reference} ; " + " ; ".join(morceaux)
+
+
 def rendre_annexe_dpia(stats: dict) -> str:
     """Build the DPIA annex from the report aggregates.
 
@@ -66,6 +81,7 @@ Documenter, par une mesure chiffrée, la part de documents qui laissent encore p
 | Formats | {', '.join(f"{k} : {v}" for k, v in d['formats'].items()) or 'aucun'} |
 | PDF scannés exclus | {d['scannes_exclus']} |
 | Pack et détection | {stats['pack']} : {stats['mode_detection']} |
+| Annotation | {_texte_annotation(stats)} |
 | Version de l'outil | {trace['version_outil']} |
 | Empreinte {trace['empreinte_algorithme']} du jeu mesuré | `{trace['empreinte_jeu_mesure']}` |
 

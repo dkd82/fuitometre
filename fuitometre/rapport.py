@@ -23,12 +23,16 @@ from sas.banc import evalue, wilson
 from sas.detection import Detecteur
 
 from . import __version__
+from .accord import calculer_accord
 from .connecteurs import Connecteur, creer_connecteur, evalue_connecteur
 from .espace import (
+    ErreurMesure,
     _documents_annotes,
     _ecrire_texte,
+    annotateurs_actifs,
     dossier_rapports,
     lire_manifeste,
+    resoudre_reference,
 )
 
 FICHIER_RAPPORT = "rapport-fuitometre.html"
@@ -155,12 +159,22 @@ def construire_recommandations(stats: dict) -> list[dict]:
     return recos
 
 
+def _paire_comparable(espace: str | Path, a: str, b: str) -> bool:
+    """Tell whether two annotators both confirmed at least one common document."""
+    try:
+        calculer_accord(espace, a, b)
+    except ErreurMesure:
+        return False
+    return True
+
+
 def construire_statistiques(
     espace: str | Path,
     pack: str | None = None,
     partiel: bool = False,
     fictif: bool = False,
     connecteur: str | Connecteur | None = None,
+    reference: str | None = None,
 ) -> dict:
     """Compute the report aggregates from the reviewed annotations.
 
@@ -169,6 +183,8 @@ def construire_statistiques(
         pack: Detection pack to replay, or ``None`` to reuse the one from the import.
         partiel: Accept a report limited to the documents already reviewed.
         fictif: Add the "Exemple fictif" mention to the produced report.
+        reference: Whose annotations are the reference: an annotator name, ``union``
+            or ``intersection``; ``None`` when a single annotator reviewed.
         connecteur: Masking tool to measure: ``None`` or ``"sas"`` for the Sas, a
             specification ``cmd:...`` or ``py:module:function``, or a ``Connecteur``.
 
@@ -178,7 +194,14 @@ def construire_statistiques(
         complementary indicators.
     """
     manifeste = lire_manifeste(espace)
-    docs, restants = _documents_annotes(espace, partiel=partiel)
+    docs, restants = _documents_annotes(espace, partiel=partiel, reference=reference)
+    mode_reference, noms_reference = resoudre_reference(espace, reference)
+    actifs = annotateurs_actifs(espace)
+    accords = [
+        calculer_accord(espace, x, y)
+        for i, x in enumerate(actifs) for y in actifs[i + 1:]
+        if _paire_comparable(espace, x, y)
+    ]
     if connecteur in (None, "sas"):
         type_outil = "sas"
         detecteur = Detecteur(pack or manifeste.get("pack") or "rh")
@@ -252,6 +275,12 @@ def construire_statistiques(
         "destinataires": "DSI et DPO",
         "date": date.today().isoformat(),
         "connecteur": {"type": type_outil, "nom": pack_affiche},
+        "annotation": {
+            "reference": mode_reference,
+            "annotateurs_reference": len(noms_reference),
+            "annotateurs_actifs": len(actifs),
+            "accords": accords,
+        },
         "pack": pack_affiche,
         "mode_detection": mode_affiche,
         "partiel": bool(partiel and restants),
@@ -374,6 +403,23 @@ def textes_limites(stats: dict) -> list[str]:
             f"Rapport partiel : {_entier(d['non_relus'])} document(s) importé(s) ne sont pas encore relus et "
             "sont exclus du calcul.",
         )
+    annotation = stats.get("annotation") or {}
+    if annotation.get("reference") == "union":
+        limites.append(
+            "La référence est l'union des annotations de plusieurs personnes : toute donnée marquée par l'une "
+            "d'elles compte. Le taux de fuite est donc plus prudent (plus élevé) qu'avec un seul annotateur."
+        )
+    elif annotation.get("reference") == "intersection":
+        limites.append(
+            "La référence est l'intersection des annotations de plusieurs personnes : seule une donnée marquée par "
+            "toutes compte. Le taux de fuite peut être sous-estimé."
+        )
+    for accord in annotation.get("accords") or []:
+        if accord["kappa"] is not None and accord["kappa"] < 0.6:
+            limites.append(
+                f"L'accord entre deux annotateurs est {accord['interpretation']} (kappa {accord['kappa']:.2f}) : "
+                "la référence est fragile et le taux mesuré doit être lu avec prudence."
+            )
     if d.get("lus_par_ocr"):
         limites.append(
             f"{_entier(d['lus_par_ocr'])} document(s) ont été lus par OCR : une erreur de reconnaissance peut "
@@ -390,6 +436,33 @@ def textes_limites(stats: dict) -> list[str]:
             "dans le périmètre ; ils ne sont pas comptés comme protégés."
         )
     return limites
+
+
+def _section_accord(stats: dict) -> str:
+    """HTML section on the agreement between annotators, empty when only one person reviewed."""
+    accords = (stats.get("annotation") or {}).get("accords") or []
+    if not accords:
+        return ""
+    lignes = []
+    for a in accords:
+        kappa = "sans objet" if a["kappa"] is None else f"{a['kappa']:.2f}".replace(".", ",")
+        ent = a["entites"]
+        f1 = "sans objet" if ent["f1_recouvrement"] is None else f"{100 * ent['f1_recouvrement']:.1f} %".replace(".", ",")
+        lignes.append(
+            f"<tr><td>{html.escape(a['annotateurs'][0])} et {html.escape(a['annotateurs'][1])}</td>"
+            f"<td>{_entier(a['documents_compares'])}</td><td>{kappa} ({html.escape(a['interpretation'])})</td>"
+            f"<td>{f1}</td></tr>"
+        )
+    reference = stats["annotation"]["reference"]
+    libelle = {"union": "union des annotations", "intersection": "intersection des annotations"}.get(
+        reference, "annotations d'un seul annotateur")
+    return (
+        "<h2>Accord entre annotateurs</h2>\n"
+        f"<p>Référence de la mesure : {libelle}. Le kappa de Cohen est calculé mot par mot ; le F1 compare les "
+        "entités annotées avec recouvrement.</p>\n"
+        '<div class="t"><table>\n<thead><tr><th>Annotateurs</th><th>Documents comparés</th><th>Kappa</th>'
+        f"<th>F1 entités</th></tr></thead>\n<tbody>{''.join(lignes)}</tbody>\n</table></div>\n"
+    )
 
 
 def _methode_sas(stats: dict) -> str:
@@ -540,7 +613,7 @@ p{{margin:9px 0}}code{{background:#e8efec;border-radius:4px;padding:1px 5px;font
 {_lignes_indicateurs(stats)}
 </tbody>
 </table></div>
-<h2>Recommandations</h2>
+{_section_accord(stats)}<h2>Recommandations</h2>
 <ul>{_liste_recommandations(stats)}</ul>
 <h2>Méthode</h2>
 <p>Chaque document est annoté manuellement après relecture intégrale. Les entités annotées (positions en caractères, fin exclue) servent de référence. Une donnée annotée compte comme non masquée dès qu'un seul de ses mots reste lisible dans le texte produit par l'outil de masquage mesuré. Un document est compté « avec fuite » dès qu'au moins une de ses données annotées n'est pas entièrement masquée. L'intervalle de confiance est calculé par la méthode de Wilson au seuil de 95 %.</p>
@@ -562,6 +635,7 @@ def generer_rapport(
     pdf: bool = False,
     dpia: bool = False,
     connecteur: str | Connecteur | None = None,
+    reference: str | None = None,
 ) -> dict:
     """Write the HTML report and its aggregated JSON equivalent.
 
@@ -574,6 +648,7 @@ def generer_rapport(
         pdf: Also write a PDF next to the HTML file (requires ``reportlab``).
         dpia: Also write the Markdown annex for a data protection impact assessment.
         connecteur: Masking tool to measure, see :func:`construire_statistiques`.
+        reference: Annotation reference, see :func:`construire_statistiques`.
 
     Returns:
         Paths of the produced files (``pdf`` and ``dpia`` keys only when requested),
@@ -586,7 +661,7 @@ def generer_rapport(
         from .rapport_pdf import verifier_disponible
 
         verifier_disponible()
-    stats = construire_statistiques(espace, pack=pack, partiel=partiel, fictif=fictif, connecteur=connecteur)
+    stats = construire_statistiques(espace, pack=pack, partiel=partiel, fictif=fictif, connecteur=connecteur, reference=reference)
     if sortie is None:
         chemin_html = dossier_rapports(espace) / FICHIER_RAPPORT
     else:

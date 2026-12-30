@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Several annotators: `annoter --annotateur`, `accord` (word-level Cohen's kappa and entity F1), and `--reference NAME|union|intersection` for `rapport` and `exporter`. The report adds an agreement section and a limit when kappa is below 0.60.
 - Connectors: `rapport --connecteur cmd:<command>` or `py:<module>:<function>` measures any masking tool with the same leak rule. Sas-only indicators are left out for external tools. Examples in `exemples/connecteurs/`.
 - Optional local OCR for scanned PDFs: `importer --ocr` (extra `ocr`, Tesseract with French data). OCR documents are flagged in the manifest and the report.
 - `annoter --hote` to listen on another interface inside a container, with a warning when it is not loopback.

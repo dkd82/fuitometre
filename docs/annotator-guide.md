@@ -48,3 +48,25 @@ Do not mark ordinary words ("bonjour", "contrat", "service"), dates unrelated to
 ## At the end
 
 The person in charge exports the JSONL, produces the IT/DPO report, then runs the purge command from the README to remove imported documents, annotations and local exports. The aggregated report can be kept: it contains no real value.
+
+## Several annotators
+
+A leak rate is only as good as its reference. When two people review the same sample, Fuitomètre can show how much they agree.
+
+```bash
+# Each person reviews every document under their own name
+fuitometre annoter --espace ./espace --annotateur marie
+fuitometre annoter --espace ./espace --annotateur karim
+
+# Agreement between the two (kappa and F1, aggregates only)
+fuitometre accord --espace ./espace
+
+# The measurement needs one reference: a person, the union or the intersection
+fuitometre rapport --espace ./espace --reference union
+```
+
+- **Names**: 1 to 32 letters, digits, `_` or `-`. Without `--annotateur` the annotations keep their original location, so existing workspaces still work.
+- **Same machine**: annotators work one after the other on the same workspace, each on their own copy of the annotations. Do not share a workspace on a network drive.
+- **Reference**: with several annotators, `rapport` and `exporter` refuse to guess. `--reference NAME` uses one person's annotations. `union` counts any data marked by either person, which gives a more cautious (higher) leak rate. `intersection` keeps only what everyone marked, which can underestimate leaks. A document is counted only when every annotator involved has confirmed it.
+- **Kappa**: Cohen's kappa is computed word by word, each word being labelled with the type of the entity covering it or "not annotated". The report reads it on the Landis and Koch scale (below 0.20 weak, up to 0.40 fair, 0.60 moderate, 0.80 substantial, above that almost perfect) and adds a limit when it is below 0.60. The F1 compares entities, with exact boundaries and with any overlap.
+- **What the report shows**: counts and rates only, never a value, a document identifier or the annotators' corrections.

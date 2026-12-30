@@ -1,7 +1,7 @@
 """Fuitomètre command line, entirely local.
 
 Each subcommand operates on a workspace on disk and makes no network call:
-``importer``, ``annoter``, ``exporter``, ``rapport``, ``demo`` and ``purger``.
+``importer``, ``annoter``, ``exporter``, ``rapport``, ``accord``, ``comparer``, ``demo`` and ``purger``.
 The ``_commande_*`` functions return the process exit code and write the
 messages intended for the user.
 
@@ -19,6 +19,7 @@ from pathlib import Path
 
 from sas.detection import modele_disponible
 
+from .accord import calculer_accord
 from .comparaison import RapportInvalide, comparer_fichiers, rendre_texte
 from .connecteurs import ErreurConnecteur, creer_connecteur
 from .espace import (
@@ -26,6 +27,7 @@ from .espace import (
     ErreurMesure,
     EspaceOccupe,
     ExportIncomplet,
+    annotateurs_actifs,
     exporter_jsonl,
     importer_dossier,
     lire_manifeste,
@@ -70,6 +72,7 @@ def construire_parseur() -> argparse.ArgumentParser:
     ann.add_argument("--espace", default=ESPACE_DEFAUT)
     ann.add_argument("--port", type=int, default=8765, help="Port local sur 127.0.0.1 (défaut : 8765)")
     ann.add_argument("--ouvrir", action="store_true", help="Ouvrir le navigateur sur la page locale")
+    ann.add_argument("--annotateur", default=None, help="Nom de l'annotateur (plusieurs personnes peuvent relire le même échantillon)")
     ann.add_argument(
         "--hote", default="127.0.0.1",
         help="Interface d'écoute (défaut : 127.0.0.1). 0.0.0.0 uniquement dans un conteneur dont le port est publié sur 127.0.0.1",
@@ -79,12 +82,14 @@ def construire_parseur() -> argparse.ArgumentParser:
     exp.add_argument("--espace", default=ESPACE_DEFAUT)
     exp.add_argument("--sortie", default=None, help="Fichier JSONL (défaut : <espace>/donnees/export/annotes.jsonl)")
     exp.add_argument("--partiel", action="store_true", help="Exporter seulement les documents déjà relus")
+    exp.add_argument("--reference", default=None, help="Annotateur de référence, union ou intersection (si plusieurs ont relu)")
 
     rap = sous.add_parser("rapport", aliases=["report"], help="Écrire le rapport agrégé DSI/DPO, sans valeur réelle")
     rap.add_argument("--espace", default=ESPACE_DEFAUT)
     rap.add_argument("--sortie", default=None, help="Fichier HTML (défaut : <espace>/rapports/rapport-fuitometre.html)")
     rap.add_argument("--pack", default=None, help="Pack de détection (défaut : celui de l'import)")
     rap.add_argument("--partiel", action="store_true", help="Accepter un rapport sur les seuls documents relus")
+    rap.add_argument("--reference", default=None, help="Annotateur de référence, union ou intersection (si plusieurs ont relu)")
     rap.add_argument(
         "--connecteur", default="sas",
         help="Outil de masquage à mesurer : sas (défaut), cmd:<commande> ou py:<module>:<fonction>",
@@ -92,6 +97,12 @@ def construire_parseur() -> argparse.ArgumentParser:
     rap.add_argument("--delai", type=float, default=60.0, help="Délai maximal par document pour cmd: (secondes, défaut : 60)")
     rap.add_argument("--pdf", action="store_true", help="Écrire aussi le rapport en PDF (pip install \"fuitometre[pdf]\")")
     rap.add_argument("--dpia", action="store_true", help="Écrire aussi l'annexe pré-remplie pour l'AIPD (Markdown)")
+
+    acc = sous.add_parser("accord", aliases=["agreement"], help="Mesurer l'accord entre deux annotateurs")
+    acc.add_argument("--espace", default=ESPACE_DEFAUT)
+    acc.add_argument("--a", default=None, help="Premier annotateur (défaut : le premier ayant relu)")
+    acc.add_argument("--b", default=None, help="Second annotateur (défaut : le second ayant relu)")
+    acc.add_argument("--sortie", default=None, help="Écrire aussi l'accord au format JSON")
 
     cmp_ = sous.add_parser("comparer", aliases=["compare"], help="Comparer deux rapports JSON agrégés dans le temps")
     cmp_.add_argument("--avant", required=True, help="Rapport JSON de la mesure précédente")
@@ -202,16 +213,18 @@ def _commande_annoter(o) -> int:
             "est publié sur 127.0.0.1 de la machine hôte.",
             file=sys.stderr,
         )
+    if o.annotateur:
+        print(f"Annotateur : {o.annotateur}")
     print(f"Page locale d'annotation : http://127.0.0.1:{o.port}/")
     print("Tout reste sur cette machine. Ctrl+C pour arrêter le serveur local.")
-    lancer_annotation(o.espace, port=o.port, ouvrir=o.ouvrir, hote=o.hote)
+    lancer_annotation(o.espace, port=o.port, ouvrir=o.ouvrir, hote=o.hote, annotateur=o.annotateur)
     return 0
 
 
 def _commande_exporter(o) -> int:
     """Run ``exporter`` and print the path of the produced JSONL."""
     try:
-        resultat = exporter_jsonl(o.espace, sortie=o.sortie, partiel=o.partiel)
+        resultat = exporter_jsonl(o.espace, sortie=o.sortie, partiel=o.partiel, reference=o.reference)
     except ExportIncomplet as e:
         print(f"Export refusé : {e}", file=sys.stderr)
         print(f"Terminez la relecture : python -m fuitometre annoter --espace {o.espace}", file=sys.stderr)
@@ -240,7 +253,7 @@ def _commande_rapport(o) -> int:
     try:
         resultat = generer_rapport(
             o.espace, sortie=o.sortie, pack=o.pack, partiel=o.partiel, pdf=o.pdf, dpia=o.dpia,
-            connecteur=_connecteur(o),
+            connecteur=_connecteur(o), reference=o.reference,
         )
     except ExportIncomplet as e:
         print(f"Rapport refusé : {e}", file=sys.stderr)
@@ -273,6 +286,40 @@ def _commande_rapport(o) -> int:
     if stats["partiel"]:
         print(f"ATTENTION : rapport partiel, {stats['documents']['non_relus']} document(s) non relu(s) exclu(s).")
     print("Aucune valeur réelle ne figure dans le rapport : seuls des agrégats y sont écrits.")
+    return 0
+
+
+def _commande_accord(o) -> int:
+    """Run ``accord`` and print the agreement between two annotators."""
+    actifs = annotateurs_actifs(o.espace)
+    a, b = o.a, o.b
+    if a is None or b is None:
+        if len(actifs) != 2:
+            print("Précisez --a et --b : il faut exactement deux annotateurs ayant relu des documents "
+                  f"(trouvés : {', '.join(actifs) or 'aucun'}).", file=sys.stderr)
+            return 2
+        a, b = actifs
+    resultat = calculer_accord(o.espace, a, b)
+    kappa = "sans objet" if resultat["kappa"] is None else f"{resultat['kappa']:.2f}".replace(".", ",")
+    ent = resultat["entites"]
+
+    def pc(v):
+        return "sans objet" if v is None else f"{100 * v:.1f} %".replace(".", ",")
+
+    print(f"Accord entre {resultat['annotateurs'][0]} et {resultat['annotateurs'][1]} sur "
+          f"{resultat['documents_compares']} document(s) relus par les deux "
+          f"({resultat['documents_identiques']} identique(s)).")
+    print(f"Kappa de Cohen (mots) : {kappa} ({resultat['interpretation']}).")
+    print(f"Entités : {ent['annotateur_a']} contre {ent['annotateur_b']} ; F1 exact {pc(ent['f1_exact'])}, "
+          f"F1 avec recouvrement {pc(ent['f1_recouvrement'])}.")
+    for t in resultat["par_type"]:
+        print(f"  {t['type'].lower().replace('_', ' ')} : {t['annotateur_a']} contre {t['annotateur_b']}, "
+              f"F1 {pc(t['f1_recouvrement'])}")
+    if o.sortie:
+        chemin = Path(o.sortie).expanduser()
+        chemin.parent.mkdir(parents=True, exist_ok=True)
+        chemin.write_text(json.dumps(resultat, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        print(f"Accord JSON : {chemin}")
     return 0
 
 
@@ -361,6 +408,7 @@ def main(argv: list[str] | None = None) -> int:
         "export": "exporter",
         "report": "rapport",
         "compare": "comparer",
+        "agreement": "accord",
         "purge": "purger",
         "supprimer": "purger",
         "nettoyer": "purger",
@@ -375,6 +423,8 @@ def main(argv: list[str] | None = None) -> int:
             return _commande_exporter(o)
         if o.commande == "rapport":
             return _commande_rapport(o)
+        if o.commande == "accord":
+            return _commande_accord(o)
         if o.commande == "comparer":
             return _commande_comparer(o)
         if o.commande in ("demo", "démo"):

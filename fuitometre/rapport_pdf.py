@@ -190,6 +190,20 @@ def ecrire_rapport_pdf(stats: dict, chemin: str | Path) -> str:
         ]
     el.append(tableau(["Indicateur", "Valeur"], lignes_ind, [90 * mm, largeur - 90 * mm]))
 
+    accords = (stats.get("annotation") or {}).get("accords") or []
+    if accords:
+        el.append(Paragraph("Accord entre annotateurs", st["h2"]))
+        lignes_accord = []
+        for a in accords:
+            kappa = "sans objet" if a["kappa"] is None else f"{a['kappa']:.2f}".replace(".", ",")
+            f1 = a["entites"]["f1_recouvrement"]
+            lignes_accord.append([
+                f"{a['annotateurs'][0]} et {a['annotateurs'][1]}", str(a["documents_compares"]),
+                f"{kappa} ({a['interpretation']})", "sans objet" if f1 is None else _pc(100 * f1),
+            ])
+        el.append(tableau(["Annotateurs", "Documents", "Kappa", "F1 entités"], lignes_accord,
+                          [50 * mm, 30 * mm, 56 * mm, 38 * mm]))
+
     el.append(Paragraph("Recommandations", st["h2"]))
     for r in stats["recommandations"]:
         el.append(Paragraph(_t(f"• Priorité {r['priorite']}. {r['sujet']}. {r['action']}"), st["puce"]))
