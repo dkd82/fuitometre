@@ -1,14 +1,66 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
   <url>
     <loc>https://fuitometre.optidata-services.com/</loc>
-    <lastmod>2026-12-30</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://fuitometre.optidata-services.com/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://fuitometre.optidata-services.com/en/"/>
+    <lastmod>2026-12-31</lastmod>
     <changefreq>monthly</changefreq>
     <priority>1.0</priority>
   </url>
   <url>
+    <loc>https://fuitometre.optidata-services.com/en/</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://fuitometre.optidata-services.com/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://fuitometre.optidata-services.com/en/"/>
+    <lastmod>2026-12-31</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>1.0</priority>
+  </url>
+  <url>
+    <loc>https://fuitometre.optidata-services.com/pilote.html</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://fuitometre.optidata-services.com/pilote.html"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://fuitometre.optidata-services.com/en/pilot.html"/>
+    <lastmod>2026-12-31</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://fuitometre.optidata-services.com/en/pilot.html</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://fuitometre.optidata-services.com/pilote.html"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://fuitometre.optidata-services.com/en/pilot.html"/>
+    <lastmod>2026-12-31</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://fuitometre.optidata-services.com/benchmark.html</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://fuitometre.optidata-services.com/benchmark.html"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://fuitometre.optidata-services.com/en/benchmark.html"/>
+    <lastmod>2026-12-31</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://fuitometre.optidata-services.com/en/benchmark.html</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://fuitometre.optidata-services.com/benchmark.html"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://fuitometre.optidata-services.com/en/benchmark.html"/>
+    <lastmod>2026-12-31</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://fuitometre.optidata-services.com/securite.html</loc>
-    <lastmod>2026-12-30</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://fuitometre.optidata-services.com/securite.html"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://fuitometre.optidata-services.com/en/security.html"/>
+    <lastmod>2026-12-31</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://fuitometre.optidata-services.com/en/security.html</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://fuitometre.optidata-services.com/securite.html"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://fuitometre.optidata-services.com/en/security.html"/>
+    <lastmod>2026-12-31</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>

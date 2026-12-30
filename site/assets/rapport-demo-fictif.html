@@ -4,36 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Rapport du Fuitomètre</title>
-<style>
-:root{--papier:#f3f5f4;--carte:#fff;--encre:#16211f;--doux:#54635f;--trait:#cfd8d5;--nuit:#12302d;--nuit2:#0c2421;--clair:#d9ebe6;--accent:#ffc247;--vert:#0b6b57;--alerte:#d9a21b}
-*{box-sizing:border-box}body{margin:0;background:var(--papier);color:var(--encre);font:16px/1.58 system-ui,"Segoe UI",sans-serif}
-main{max-width:900px;margin:auto;padding:34px 22px 58px}
-header{border-bottom:1px solid var(--trait);padding-bottom:18px;margin-bottom:22px}
-.marque-rapport{display:flex;align-items:center;gap:11px;margin-bottom:14px}
-.marque-rapport svg{width:40px;height:40px;flex:none}
-.marque-rapport .produit{display:block;font-size:14px;font-weight:750;letter-spacing:.03em;color:var(--vert)}
-.marque-rapport .promesse{display:block;font-size:12.5px;color:var(--doux)}
-h1{font-size:30px;letter-spacing:-.02em;line-height:1.15;margin:0 0 6px}
-.sous{margin:0;color:var(--doux)}h2{font-size:19px;margin:34px 0 10px}
-.badge{display:inline-block;margin-top:12px;background:#e3f2ed;color:#0b5143;border:1px solid #b9dcd2;border-radius:999px;padding:4px 11px;font-size:13px;font-weight:600}
-.v{background:var(--nuit);color:var(--clair);border-radius:14px;padding:25px 26px;margin:22px 0}
-.v b{display:block;font-size:52px;line-height:1.05;color:var(--accent);letter-spacing:-.03em}
-.v p{margin:9px 0 0}.v .ic{color:#b9d7cf;font-size:14px;margin-top:12px}
-.alerte{border:1px solid var(--alerte);background:#fff8e6;border-radius:9px;padding:11px 14px;margin:16px 0}
-.grille{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:16px 0 4px}
-.carte{background:var(--carte);border:1px solid var(--trait);border-radius:9px;padding:12px 13px;min-width:0}
-.carte span{display:block;color:var(--doux);font-size:12px;text-transform:uppercase;letter-spacing:.04em;margin-bottom:3px}
-.carte strong{display:block;font-size:16px;overflow-wrap:anywhere}
-.t{overflow-x:auto;background:var(--carte);border:1px solid var(--trait);border-radius:9px}
-table{border-collapse:collapse;width:100%;font-size:14.5px;font-variant-numeric:tabular-nums}
-th,td{text-align:right;padding:10px 12px;border-bottom:1px solid var(--trait)}
-tr:last-child td{border-bottom:0}th{color:var(--doux);font-size:12.5px;text-transform:uppercase;letter-spacing:.03em}
-th:first-child,td:first-child{text-align:left}td.vide{text-align:center;color:var(--doux);font-style:italic}
-ul{padding-left:22px;margin:10px 0}li{margin:6px 0}
-p{margin:9px 0}code{background:#e8efec;border-radius:4px;padding:1px 5px;font-size:.92em}
-.pied{border-top:1px solid var(--trait);margin-top:34px;padding-top:14px;color:var(--doux);font-size:13px}
-@media print{body{background:#fff}main{max-width:none;padding:0}.v{break-inside:avoid}.t,table{break-inside:avoid}}
-</style>
+<link rel="stylesheet" href="/assets/rapport-demo.css">
 </head>
 <body><main>
 <header>
@@ -42,7 +13,7 @@ p{margin:9px 0}code{background:#e8efec;border-radius:4px;padding:1px 5px;font-si
     <div><span class="produit">FUITOMÈTRE</span><span class="promesse">Mesure des fuites résiduelles de la pseudonymisation</span></div>
   </div>
   <h1>Rapport du Fuitomètre</h1>
-  <p class="sous">Rapport destiné à la DSI et DPO, le 2026-12-30</p>
+  <p class="sous">Rapport destiné à la DSI et DPO, le 2026-12-31</p>
   <span class="badge">Document agrégé : aucune valeur réelle, aucun nom de fichier</span>
 </header>
 <p class="alerte"><strong>Exemple fictif.</strong> Ce rapport a été produit sur des documents strictement fictifs pour illustrer la méthode ; il ne mesure aucun document réel.</p>
@@ -88,8 +59,12 @@ p{margin:9px 0}code{background:#e8efec;border-radius:4px;padding:1px 5px;font-si
 <tr><td>Documents avec au moins une alerte</td><td>2</td></tr>
 </tbody>
 </table></div>
+<h2>Recommandations</h2>
+<ul><li><strong>Priorité haute.</strong> Type « matricule » : 1 sur 2 occurrence(s) non masquée(s). Ajouter ou corriger une règle de détection (motif ou dictionnaire du pack) pour ce type. Relancer ensuite la mesure sur le même échantillon.</li>
+<li><strong>Priorité moyenne.</strong> 1 PDF probablement scanné(s) hors périmètre. Passer ces PDF à l&#x27;OCR, les importer à nouveau, puis relancer la mesure.</li>
+<li><strong>Priorité basse.</strong> Échantillon de 5 document(s) : intervalle de confiance large. Pour une précision d&#x27;environ ±5 points dans le cas le plus défavorable, prévoir 385 documents relus ; ±10 points : 97 documents.</li></ul>
 <h2>Méthode</h2>
-<p>Chaque document est annoté manuellement après relecture intégrale. Les entités annotées (positions en caractères, fin exclue) servent de référence. Une donnée annotée compte comme non masquée dès qu'un seul de ses mots reste lisible dans le texte produit par le Sas. Un document est compté « avec fuite » dès qu'au moins une de ses données annotées n'est pas entièrement masquée. L'intervalle de confiance est calculé par la méthode de Wilson au seuil de 95 %.</p>
+<p>Chaque document est annoté manuellement après relecture intégrale. Les entités annotées (positions en caractères, fin exclue) servent de référence. Une donnée annotée compte comme non masquée dès qu'un seul de ses mots reste lisible dans le texte produit par l'outil de masquage mesuré. Un document est compté « avec fuite » dès qu'au moins une de ses données annotées n'est pas entièrement masquée. L'intervalle de confiance est calculé par la méthode de Wilson au seuil de 95 %.</p>
 <p>Le taux par type rapporte le nombre d'occurrences non masquées au nombre d'occurrences annotées. Le taux par format rapporte le nombre de documents avec fuite au nombre de documents analysés de ce format. Un masquage inutile est un jeton qui ne recouvre aucune donnée annotée. La restauration exacte compare le texte masqué puis restauré au texte d'origine, sans appeler de modèle de langage.</p>
 <h2>Limites</h2>
 <ul><li>L&#x27;échantillon est celui qui a été fourni et annoté ; il n&#x27;est pas nécessairement représentatif de l&#x27;ensemble des documents du client. Le taux observé ne peut pas être extrapolé sans plan d&#x27;échantillonnage adapté.</li>
@@ -101,5 +76,7 @@ p{margin:9px 0}code{background:#e8efec;border-radius:4px;padding:1px 5px;font-si
 <li>Le résultat dépend du pack « rh » et de la version du détecteur (règles + modèle français). Il ne préjuge ni d&#x27;un autre pack, ni d&#x27;une autre version, ni d&#x27;un autre lot de documents.</li>
 <li>La pseudonymisation n&#x27;est pas une anonymisation : le RGPD continue de s&#x27;appliquer. Ce rapport documente un risque résiduel, il ne le supprime pas et ne constitue pas une preuve d&#x27;absence de fuite.</li>
 <li>Les PDF probablement scannés doivent être traités par OCR puis importés à nouveau pour entrer dans le périmètre ; ils ne sont pas comptés comme protégés.</li></ul>
+<h2>Traçabilité</h2>
+<p>Version de l'outil : <code>0.1.1</code>. Empreinte SHA-256 du jeu mesuré : <code>d5d28aef604d379f089cfe3a3bfd5cd6ee841a76a6158c089f9207d9c0aa7d46</code>. Deux rapports portant la même empreinte ont été calculés sur le même échantillon relu ; elle ne révèle aucun contenu.</p>
 <p class="pied">Rapport du Fuitomètre. « La fuite ne se suppose pas, elle se mesure. » Ce document est agrégé : il ne contient aucune valeur réelle, aucun identifiant de document, aucun nom de fichier source et aucun exemple de donnée. Il doit être conservé avec le dossier de conformité ; les documents importés, les annotations et les exports doivent être supprimés après la mesure avec la commande de purge.</p>
 </main></body></html>

@@ -471,7 +471,10 @@ def test_site_vitrine_statique_sans_ressource_distante():
     for reference in analyse.refs:
         if reference.startswith(("http://", "https://", "mailto:", "#")):
             continue
-        assert (site / reference.lstrip("/")).is_file(), reference
+        cible = reference.split("#")[0].lstrip("/")
+        if cible == "" or cible.endswith("/"):
+            cible += "index.html"
+        assert (site / cible).is_file(), reference
     for ancre in re.findall(r'href="#([^"]+)"', html):
         assert ancre in analyse.ids, ancre
     for numero in (1, 2, 3):
@@ -775,3 +778,115 @@ def test_page_locale_enregistre_pour_un_annotateur(tmp_path):
     assert client.get("/api/documents/doc-0001").json()["relu"] is True
     defaut = TestClient(creer_app(espace))
     assert defaut.get("/api/documents/doc-0001").json()["entites"] != []   # the default annotator is untouched
+
+
+def _pages_du_site():
+    site = RACINE / "site"
+    return sorted(p for p in site.rglob("*.html") if "assets" not in p.relative_to(site).parts)
+
+
+def test_pages_du_site_francais_et_anglais_sont_coherentes():
+    from html.parser import HTMLParser
+
+    site = RACINE / "site"
+    base = "https://fuitometre.optidata-services.com"
+    pages = _pages_du_site()
+    noms = {p.relative_to(site).as_posix() for p in pages}
+    assert noms == {
+        "index.html", "pilote.html", "benchmark.html", "securite.html",
+        "en/index.html", "en/pilot.html", "en/benchmark.html", "en/security.html",
+    }
+
+    class Analyse(HTMLParser):
+        def __init__(self):
+            super().__init__()
+            self.ids, self.liens, self.alternates, self.bloc = set(), [], {}, []
+            self.lang, self.canonical, self.ld, self._ld = None, None, [], False
+
+        def handle_starttag(self, tag, attrs):
+            a = dict(attrs)
+            if tag == "html":
+                self.lang = a.get("lang")
+            if "id" in a:
+                self.ids.add(a["id"])
+            if tag == "a" and "href" in a:
+                self.liens.append(a["href"])
+            if tag == "link" and a.get("rel") == "alternate":
+                self.alternates[a["hreflang"]] = a["href"]
+            if tag == "link" and a.get("rel") == "canonical":
+                self.canonical = a["href"]
+            if tag in ("script", "img") and "src" in a:
+                assert not a["src"].startswith(("http:", "https:", "//")), a["src"]
+            if tag == "link" and a.get("rel") == "stylesheet":
+                assert not a["href"].startswith(("http:", "https:", "//")), a["href"]
+            if "style" in a or tag == "style":
+                self.bloc.append(tag)
+            if tag == "script" and "src" not in a:
+                if a.get("type") == "application/ld+json":
+                    self._ld = True
+                else:
+                    self.bloc.append("script")
+
+        def handle_data(self, data):
+            if self._ld and data.strip():
+                self.ld.append(json.loads(data))
+
+        def handle_endtag(self, tag):
+            if tag == "script":
+                self._ld = False
+
+    analyses = {}
+    for page in pages:
+        nom = page.relative_to(site).as_posix()
+        texte = page.read_text(encoding="utf-8")
+        analyse = Analyse()
+        analyse.feed(texte)
+        analyses[nom] = analyse
+        assert not analyse.bloc, f"{nom} : ni style ni script en ligne (CSP)."
+        assert analyse.lang == ("en" if nom.startswith("en/") else "fr"), nom
+        assert "daouda.diop" not in texte, nom
+        assert set(analyse.alternates) == {"fr", "en", "x-default"}, nom
+        assert analyse.canonical.startswith(base), nom
+        assert analyse.canonical == (analyse.alternates["en"] if analyse.lang == "en" else analyse.alternates["fr"]), nom
+        assert 'hreflang="' in texte and "<title>" in texte, nom
+        for lien in analyse.liens:
+            if lien.startswith(("http://", "https://", "mailto:")):
+                continue
+            chemin, _, ancre = lien.partition("#")
+            if not chemin:
+                assert ancre in analyse.ids or ancre == "", (nom, lien)
+                continue
+            cible = chemin.lstrip("/")
+            if cible == "" or cible.endswith("/"):
+                cible += "index.html"
+            assert (site / cible).is_file(), (nom, lien)
+    # Les ancres vers une autre page existent aussi.
+    for nom, analyse in analyses.items():
+        for lien in analyse.liens:
+            chemin, _, ancre = lien.partition("#")
+            if chemin and ancre and not lien.startswith(("http", "mailto")):
+                cible = chemin.lstrip("/") or "index.html"
+                cible = cible + "index.html" if cible.endswith("/") else cible
+                assert ancre in analyses[cible].ids, (nom, lien)
+    assert analyses["index.html"].ld and analyses["en/index.html"].ld
+
+    sitemap = (site / "sitemap.xml").read_text(encoding="utf-8")
+    dockerfile = (site / "Dockerfile").read_text(encoding="utf-8")
+    for nom in noms:
+        loc = f"{base}/" + ("" if nom == "index.html" else nom.removesuffix("index.html"))
+        assert f"<loc>{loc}</loc>" in sitemap, loc
+    assert "COPY en " in dockerfile and "pilote.html" in dockerfile and "benchmark.html" in dockerfile
+
+
+def test_pages_de_rapport_du_site_respectent_la_csp():
+    site = RACINE / "site"
+    for nom in ("rapport-demo-fictif.html", "benchmark-sas.html"):
+        page = (site / "assets" / nom).read_text(encoding="utf-8")
+        assert "<style" not in page and "style=" not in page, nom
+        css = re.search(r'href="/assets/([^"]+\.css)"', page).group(1)
+        assert (site / "assets" / css).is_file()
+    chiffres = json.loads((site / "assets" / "benchmark-sas.json").read_text(encoding="utf-8"))
+    jeu = chiffres["jeux"]["nouveau jeu de contrôle"]
+    page = (site / "benchmark.html").read_text(encoding="utf-8")
+    assert f"{jeu['avec_fuite']} sur {jeu['documents']}" in page
+    assert f"{jeu['taux_pourcent']:.1f}".replace(".", ",") in page

@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Benchmark public du Sas | Fuitomètre</title>
+  <meta name="description" content="Résultats reproductibles du Sas sur des documents RH fictifs : taux de fuite, intervalle de confiance, jeux de réglage et jeu de contrôle, avec leurs limites.">
+  <meta name="theme-color" content="#12302d">
+  <link rel="canonical" href="https://fuitometre.optidata-services.com/benchmark.html">
+  <link rel="alternate" hreflang="fr" href="https://fuitometre.optidata-services.com/benchmark.html">
+  <link rel="alternate" hreflang="en" href="https://fuitometre.optidata-services.com/en/benchmark.html">
+  <link rel="alternate" hreflang="x-default" href="https://fuitometre.optidata-services.com/benchmark.html">
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/styles.css">
+  <script src="/assets/app.js" defer></script>
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="fr_FR">
+  <meta property="og:site_name" content="Fuitomètre">
+  <meta property="og:title" content="Benchmark public du Sas | Fuitomètre">
+  <meta property="og:description" content="Résultats reproductibles du Sas sur des documents RH fictifs : taux de fuite, intervalle de confiance, jeux de réglage et jeu de contrôle, avec leurs limites.">
+  <meta property="og:url" content="https://fuitometre.optidata-services.com/benchmark.html">
+  <meta property="og:image" content="https://fuitometre.optidata-services.com/assets/og-image.png">
+  <meta name="twitter:card" content="summary_large_image">
+</head>
+<body>
+<a class="sursaut" href="#contenu">Aller au contenu</a>
+<header class="site-entete" id="haut">
+  <div class="conteneur barre">
+    <a class="marque" href="/" aria-label="Fuitomètre, accueil">
+      <img src="/assets/favicon.svg" alt="" width="40" height="40">
+      <span class="marque-texte">Fuitomètre</span>
+    </a>
+    <nav class="navigation" id="navigation" aria-label="Navigation principale">
+      <a href="/">Accueil</a>
+      <a href="/#methode">La méthode</a>
+      <a href="/benchmark.html">Benchmark</a>
+      <a href="/securite.html">Sécurité</a>
+      <a href="/#faq">FAQ</a>
+      <a href="/en/benchmark.html" hreflang="en" lang="en">English</a>
+    </nav>
+    <a class="bouton bouton-petit bouton-entete" href="/pilote.html">Diagnostic pilote</a>
+    <button class="bouton-menu" type="button" aria-expanded="false" aria-controls="navigation" aria-label="Ouvrir le menu">
+      <span></span><span></span><span></span>
+    </button>
+  </div>
+</header>
+<main id="contenu">
+  <section class="section" aria-labelledby="titre-benchmark">
+    <div class="conteneur">
+      <div class="entete-section">
+        <p class="surtitre sombre">Benchmark public</p>
+        <h1 id="titre-benchmark">Ce que le Sas laisse passer sur des documents fictifs.</h1>
+        <p>Le Sas est la passerelle de pseudonymisation du dépôt, utilisée comme premier outil mesuré. Ces chiffres sont produits par une commande que vous pouvez relancer. Résultats de la version 0.1.1, au 2026-12-31, sur 400 documents par jeu.</p>
+      </div>
+      <div class="grille-trois">
+        <article class="carte-probleme"><span class="numero-carte">17,0 %</span><h2>des documents du jeu de contrôle gardent au moins une donnée</h2><p>68 sur 400, intervalle de confiance à 95 % : 13,6 % à 21,0 %.</p></article>
+        <article class="carte-probleme"><span class="numero-carte">36,5 %</span><h2>sans le modèle de langue (règles seules)</h2><p>146 sur 400, intervalle à 95 % : 31,9 % à 41,3 %. Le modèle fait donc une vraie différence.</p></article>
+        <article class="carte-probleme"><span class="numero-carte">4,5 %</span><h2>avec traitement des alertes par une personne</h2><p>Le Sas signale les mots douteux : sur 68 documents avec fuite, 50 ont tous leurs morceaux oubliés signalés. Il resterait 18 document(s) sur 400. Indication seulement : le signalement a été conçu après avoir vu ces fuites.</p></article>
+      </div>
+    </div>
+  </section>
+  <section class="section section-comparaison" aria-labelledby="titre-limites-bench">
+    <div class="conteneur">
+      <div class="entete-section"><h2 id="titre-limites-bench">À lire avant de citer ces chiffres</h2></div>
+      <ul>
+        <li><strong>Ces documents sont fictifs</strong>, générés à partir de modèles. Le résultat ne prédit pas le taux de fuite sur vos documents : il faut le mesurer sur un échantillon réel, annoté par une personne.</li>
+        <li><strong>Le jeu de contrôle n'est plus indépendant.</strong> Ses erreurs ont été lues après la version 0.2 : la prochaine version du Sas devra être mesurée sur un nouveau jeu.</li>
+        <li><strong>Les jeux de réglage servent à régler le détecteur.</strong> Leur score proche de zéro n'est pas une mesure de ce qu'il fera sur des documents inconnus.</li>
+        <li>Seules les données directes annotées sont comptées, et un document compte comme fuyant dès qu'une seule de ses données n'est pas entièrement masquée.</li>
+      </ul>
+    </div>
+  </section>
+  <section class="section" aria-labelledby="titre-resultats">
+    <div class="conteneur">
+      <div class="entete-section"><h2 id="titre-resultats">Résultats par jeu</h2></div>
+      <div class="tableau-enveloppe">
+        <table class="tableau-comparaison">
+          <thead><tr><th scope="col">Jeu</th><th scope="col">Documents avec fuite</th><th scope="col">Taux</th><th scope="col">Intervalle à 95 %</th><th scope="col">Données non masquées</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Jeu de contrôle, avec modèle de langue</th><td>68 / 400</td><td>17,0 %</td><td>13,6 % – 21,0 %</td><td>95 / 1640</td></tr>
+            <tr><th scope="row">Jeu de contrôle, règles seules</th><td>146 / 400</td><td>36,5 %</td><td>31,9 % – 41,3 %</td><td>327 / 1640</td></tr>
+            <tr><th scope="row">Jeu de mise au point (utilisé pour régler)</th><td>1 / 400</td><td>0,2 %</td><td>0,0 % – 1,4 %</td><td>1 / 2320</td></tr>
+            <tr><th scope="row">Ancien jeu de contrôle (utilisé pour régler)</th><td>2 / 400</td><td>0,5 %</td><td>0,1 % – 1,8 %</td><td>2 / 2050</td></tr>
+            <tr><th scope="row">Formats difficiles (utilisé pour régler)</th><td>93 / 400</td><td>23,2 %</td><td>19,4 % – 27,6 %</td><td>101 / 1840</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="entete-section">
+        <h2 id="titre-reproduire">Reproduire</h2>
+        <p>Les chiffres se refont avec le modèle de langue installé :</p>
+        <pre><code>pip install &quot;fuitometre[nlp]&quot;
+python -m sas.banc</code></pre>
+        <p><a href="/assets/benchmark-sas.html">Rapport complet du benchmark (HTML)</a> · <a href="/assets/benchmark-sas.json">Chiffres au format JSON</a></p>
+        <p>Pour mesurer un autre outil de masquage que le Sas, voir le <a href="https://github.com/dkd82/fuitometre/blob/main/docs/connectors.md" rel="noopener">connecteurs</a>.</p>
+      </div>
+    </div>
+  </section>
+</main>
+<footer class="pied">
+  <div class="conteneur pied-bas">
+    <span>© 2026 Optidata Services, Fuitomètre</span>
+    <a href="/">Accueil</a>
+    <a href="/benchmark.html">Benchmark public</a>
+    <a href="/pilote.html">Diagnostic pilote</a>
+    <a href="/securite.html">Sécurité &amp; conformité</a>
+    <a href="mailto:contact@optidata-services.com">contact@optidata-services.com</a>
+  </div>
+</footer>
+</body>
+</html>
