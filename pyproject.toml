@@ -30,7 +30,7 @@ dependencies = [
     "spacy==3.8.21",
     "wordfreq==3.1.1",
     "fr-core-news-md==3.8.0",
-    "pypdf==6.21.4",
+    "pypdf==7.4.2",
 ]
 
 [project.optional-dependencies]
