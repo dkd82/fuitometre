@@ -15,9 +15,11 @@ cd /home/daoudadiop/dev/fuitometre
 git init -b main
 git add .
 git commit -m "chore: rebrand Fuitomètre et site vitrine"
-git remote add origin git@github.com:dkd82/fuitometre-.git
+git remote add origin https://github.com/dkd82/fuitometre-.git
 git push -u origin main
 ```
+
+Si le push demande une authentification, lance d'abord `gh auth setup-git` (GitHub CLI déjà connecté sur cette machine). Une clé SSH peut aussi être utilisée avec l'URL `git@github.com:dkd82/fuitometre-.git`.
 
 Remplace `dkd82` par ton compte ou ton organisation si besoin. Ne commite jamais `.env`, `.venv`, `demo-fuitometre/`, `espace-fuitometre/` ni un export JSONL : ils sont déjà dans `.gitignore`.
 
@@ -59,7 +61,7 @@ Le VPS héberge déjà Nginx et Valora. On ajoute un site Nginx séparé et un c
 ```bash
 ssh <utilisateur>@91.134.136.207
 cd /home/ubuntu
-git clone git@github.com:dkd82/fuitometre-.git   # ou git pull si déjà cloné
+git clone https://github.com/dkd82/fuitometre-.git   # ou git pull si déjà cloné
 cd fuitometre
 docker compose up -d --build site
 curl -I http://127.0.0.1:8210/
