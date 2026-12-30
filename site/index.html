@@ -24,6 +24,89 @@
   <meta name="twitter:title" content="Fuitomètre : la fuite ne se suppose pas, elle se mesure.">
   <meta name="twitter:description" content="Mesurez ce que votre pseudonymisation laisse encore passer. Local par conception, preuve chiffrée, rapport DSI/DPO sans valeur réelle.">
   <meta name="twitter:image" content="https://fuitometre.optidata-services.com/assets/og-image.png">
+  <script type="application/ld+json">
+[
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "Fuitomètre",
+    "applicationCategory": "SecurityApplication",
+    "operatingSystem": "Windows, macOS, Linux",
+    "description": "Mesure locale des fuites résiduelles d'une pseudonymisation : taux de fuite, intervalle de confiance de Wilson, rapport DSI/DPO sans valeur réelle.",
+    "url": "https://fuitometre.optidata-services.com/",
+    "license": "https://www.apache.org/licenses/LICENSE-2.0",
+    "codeRepository": "https://github.com/dkd82/fuitometre",
+    "inLanguage": "fr",
+    "publisher": {
+      "@type": "Organization",
+      "name": "Optidata Services",
+      "url": "https://optidata-services.com"
+    }
+  },
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "Faut-il vous envoyer nos documents ?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Non, jamais. C'est le principe même de Fuitomètre : l'outil est lancé sur votre machine, sur un dossier que vous choisissez. Aucun document n'est transmis à Optidata Services ni à un tiers. Ce site ne collecte d'ailleurs aucun document et ne dépose aucun cookie."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Fuitomètre anonymise-t-il les documents ?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Non. Fuitomètre mesure ce que votre pseudonymisation laisse encore passer. Il ne remplace pas votre outil de masquage : il vérifie son résultat et produit une preuve chiffrée. La pseudonymisation n'est pas une anonymisation ; le RGPD continue de s'appliquer."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Quels formats de fichiers sont pris en charge ?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "TXT, DOCX, PDF contenant du texte et EML. Les PDF sans texte extractible sont signalés comme probablement scannés : il faut les passer à l'OCR puis les réimporter. Les fichiers vides, corrompus ou de format inconnu sont également signalés, jamais ignorés en silence."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Combien de documents faut-il analyser ?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Un échantillon suffit pour obtenir une première mesure, mais la précision dépend de sa taille : l'intervalle de confiance est large sur un petit échantillon et c'est écrit dans le rapport. Fuitomètre ne prétend pas que l'échantillon est représentatif de toute votre activité ; il documente cette limite."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Le rapport contient-il des données réelles ?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Non. Le rapport HTML et son JSON agrégé ne contiennent que des comptes et des taux : aucune valeur, aucun identifiant de document, aucun nom de fichier. L'export JSONL, lui, contient les textes et les annotations : il reste dans le dossier local et la commande de purge le supprime."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Comment se déroule un diagnostic pilote ?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Un échange de cadrage définit le périmètre et les types de données à marquer. Vos équipes lancent Fuitomètre sur un échantillon, chez vous. Vous relisez le rapport ensemble, puis les documents, annotations et exports sont supprimés par la commande de purge. Seuls les rapports agrégés sont conservés."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Faut-il un accès Internet pour utiliser l'outil ?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Non. Une fois installé, Fuitomètre fonctionne hors ligne : l'import, la page d'annotation, la mesure, le rapport et la purge sont entièrement locaux. La page d'annotation n'écoute que sur 127.0.0.1 et ne charge aucune ressource distante."
+        }
+      }
+    ]
+  }
+]
+  </script>
 </head>
 <body>
 <a class="sursaut" href="#contenu">Aller au contenu</a>
@@ -41,6 +124,7 @@
       <a href="#preuve">La preuve</a>
       <a href="#comparaison">Comparaison</a>
       <a href="#souverainete">Souveraineté</a>
+      <a href="/securite.html">Sécurité</a>
       <a href="#faq">FAQ</a>
     </nav>
     <a class="bouton bouton-petit bouton-entete" href="#contact">Diagnostic pilote</a>
@@ -588,6 +672,8 @@ Cordialement,
         <a href="/assets/guide-annotateur.pdf" target="_blank" rel="noopener">Guide annotateur</a>
         <a href="#comparaison">Comparaison</a>
         <a href="#faq">FAQ</a>
+        <a href="/securite.html">Sécurité &amp; conformité</a>
+        <a href="https://github.com/dkd82/fuitometre" rel="noopener">Code source (GitHub)</a>
       </div>
       <div>
         <strong>Contact</strong>
