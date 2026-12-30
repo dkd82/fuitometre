@@ -704,3 +704,74 @@ def test_connecteur_en_echec_ne_divulgue_pas_le_texte(tmp_path):
     with pytest.raises(ErreurConnecteur) as e:
         connecteur.masque("Donnée très secrète")
     assert "secrète" not in str(e.value) and "code 3" in str(e.value)
+
+
+def _deux_annotateurs(tmp_path):
+    """A workspace where Marie and Karim reviewed every document, and disagree on one entity."""
+    espace = _espace_demo(tmp_path)
+    for meta in lire_manifeste(espace)["documents"]:
+        doc = charger_document(espace, meta["id"], "marie")
+        enregistrer_annotation(espace, meta["id"], doc["entites"], True, "marie")
+        entites = list(doc["entites"])
+        if meta["id"] == "doc-0001" and entites:
+            entites = entites[1:]  # Karim missed the first entity of the first document
+        enregistrer_annotation(espace, meta["id"], entites, True, "karim")
+    return espace
+
+
+def test_annotateurs_separes_et_reference_obligatoire(tmp_path):
+    from fuitometre.espace import ReferenceAmbigue, _documents_annotes, annotateurs_actifs
+
+    espace = _deux_annotateurs(tmp_path)
+    assert annotateurs_actifs(espace) == ["defaut", "karim", "marie"]
+    with pytest.raises(ReferenceAmbigue):
+        _documents_annotes(espace)
+    union, _ = _documents_annotes(espace, reference="union")
+    inter, _ = _documents_annotes(espace, reference="intersection")
+    marie, _ = _documents_annotes(espace, reference="marie")
+    karim, _ = _documents_annotes(espace, reference="karim")
+    nb = lambda docs: sum(len(d["entites"]) for d in docs)
+    assert nb(karim) < nb(marie) and nb(inter) <= nb(karim) and nb(union) >= nb(marie)
+    with pytest.raises(Exception, match="Nom d'annotateur invalide"):
+        enregistrer_annotation(espace, "doc-0001", [], True, "../evil")
+
+
+def test_accord_entre_annotateurs_dans_cli_et_rapport(tmp_path, capsys):
+    from fuitometre.accord import calculer_accord
+
+    espace = _deux_annotateurs(tmp_path)
+    accord = calculer_accord(espace, "marie", "karim")
+    assert accord["documents_compares"] == 5 and accord["documents_identiques"] == 4
+    assert 0.9 < accord["kappa"] < 1.0 and accord["interpretation"] == "quasi parfait"
+    assert accord["entites"]["f1_exact"] < 1.0
+    with pytest.raises(Exception, match="deux annotateurs différents"):
+        calculer_accord(espace, "marie", "marie")
+
+    capsys.readouterr()
+    assert cli.main(["accord", "--espace", str(espace), "--a", "marie", "--b", "karim"]) == 0
+    assert "Kappa de Cohen" in capsys.readouterr().out
+    assert cli.main(["rapport", "--espace", str(espace)]) == 2          # reference not chosen
+    assert cli.main(["rapport", "--espace", str(espace), "--reference", "union", "--dpia", "--pdf"]) == 0
+    stats = json.loads((espace / "rapports" / "rapport-fuitometre.json").read_text(encoding="utf-8"))
+    assert stats["annotation"]["reference"] == "union" and stats["annotation"]["accords"]
+    html_rapport = (espace / "rapports" / "rapport-fuitometre.html").read_text(encoding="utf-8")
+    assert "Accord entre annotateurs" in html_rapport and "union des annotations" in html_rapport
+    assert "kappa" in (espace / "rapports" / "rapport-fuitometre-annexe-dpia.md").read_text(encoding="utf-8").lower()
+    for texte in (html_rapport, json.dumps(stats)):
+        assert "REF-7741" not in texte
+    from pypdf import PdfReader
+
+    pdf = espace / "rapports" / "rapport-fuitometre.pdf"
+    assert "Accord entre annotateurs" in " ".join(p.extract_text() for p in PdfReader(str(pdf)).pages)
+
+
+def test_page_locale_enregistre_pour_un_annotateur(tmp_path):
+    espace = _espace_demo(tmp_path)
+    client = TestClient(creer_app(espace, annotateur="marie"))
+    assert client.get("/api/etat").json()["annotateur"] == "marie"
+    doc = client.get("/api/documents/doc-0001").json()
+    assert doc["relu"] is False and doc["entites"] == doc["propositions"]
+    assert client.put("/api/documents/doc-0001", json={"entites": [], "relu": True}).status_code == 200
+    assert client.get("/api/documents/doc-0001").json()["relu"] is True
+    defaut = TestClient(creer_app(espace))
+    assert defaut.get("/api/documents/doc-0001").json()["entites"] != []   # the default annotator is untouched

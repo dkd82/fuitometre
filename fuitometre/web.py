@@ -26,6 +26,7 @@ from .espace import (
     charger_document,
     enregistrer_annotation,
     lister_documents,
+    normaliser_annotateur,
     resume_annotations,
 )
 
@@ -37,17 +38,19 @@ CSP = (
 )
 
 
-def creer_app(espace: str | Path) -> FastAPI:
+def creer_app(espace: str | Path, annotateur: str | None = None) -> FastAPI:
     """Create the annotation FastAPI application for a given workspace.
 
     Arguments:
         espace: Workspace folder containing the imported documents and their annotations.
+        annotateur: Name of the person annotating, or ``None`` for the default annotator.
 
     Returns:
         FastAPI application with the static files, the local headers and the
         routes ``/api/etat``, ``/api/documents`` and ``/api/documents/{doc_id}``.
     """
     espace = Path(espace).expanduser().resolve()
+    annotateur = normaliser_annotateur(annotateur)
     app = FastAPI(title="Fuitomètre : annotation des documents", docs_url=None, redoc_url=None, openapi_url=None)
 
     @app.middleware("http")
@@ -82,7 +85,7 @@ def creer_app(espace: str | Path) -> FastAPI:
     def etat():
         """Return the review progress and the flagged items."""
         try:
-            return resume_annotations(espace)
+            return resume_annotations(espace, annotateur)
         except ErreurMesure as e:
             raise HTTPException(status_code=400, detail=str(e)) from e
 
@@ -90,7 +93,7 @@ def creer_app(espace: str | Path) -> FastAPI:
     def documents():
         """List the imported documents with their review status."""
         try:
-            return {"documents": lister_documents(espace)}
+            return {"documents": lister_documents(espace, annotateur)}
         except ErreurMesure as e:
             raise HTTPException(status_code=400, detail=str(e)) from e
 
@@ -98,7 +101,7 @@ def creer_app(espace: str | Path) -> FastAPI:
     def document(doc_id: str):
         """Return the text, the proposals and the annotation of a document."""
         try:
-            return charger_document(espace, doc_id)
+            return charger_document(espace, doc_id, annotateur)
         except DocumentIntrouvable as e:
             raise HTTPException(status_code=404, detail=str(e)) from e
         except ErreurMesure as e:
@@ -110,7 +113,9 @@ def creer_app(espace: str | Path) -> FastAPI:
         if not isinstance(corps, dict) or "entites" not in corps:
             raise HTTPException(status_code=400, detail="Corps attendu : {entites: [...], relu: bool}.")
         try:
-            return enregistrer_annotation(espace, doc_id, corps.get("entites"), corps.get("relu", False))
+            return enregistrer_annotation(
+                espace, doc_id, corps.get("entites"), corps.get("relu", False), annotateur,
+            )
         except DocumentIntrouvable as e:
             raise HTTPException(status_code=404, detail=str(e)) from e
         except (AnnotationInvalide, ErreurMesure) as e:
@@ -121,6 +126,7 @@ def creer_app(espace: str | Path) -> FastAPI:
 
 def lancer_annotation(
     espace: str | Path, port: int = 8765, ouvrir: bool = False, hote: str = "127.0.0.1",
+    annotateur: str | None = None,
 ) -> None:
     """Start the local server, on the loopback interface unless told otherwise.
 
@@ -130,6 +136,7 @@ def lancer_annotation(
         ouvrir: Open the default browser as soon as the server starts.
         hote: Interface to listen on. Keep ``127.0.0.1`` except inside a container
             whose port is published on the host loopback only.
+        annotateur: Name of the person annotating, or ``None`` for the default annotator.
 
     Raises:
         ErreurMesure: If the port is invalid or if uvicorn is not installed.
@@ -138,7 +145,7 @@ def lancer_annotation(
         import uvicorn
     except ImportError as e:
         raise ErreurMesure("La page d'annotation nécessite uvicorn (pip install -r requirements.txt).") from e
-    app = creer_app(espace)
+    app = creer_app(espace, annotateur)
     if not 1024 <= int(port) <= 65535:
         raise ErreurMesure("Le port doit être compris entre 1024 et 65535.")
     if ouvrir:

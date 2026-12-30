@@ -370,6 +370,9 @@ async function initialiser() {
     appelJson("/api/documents"),
   ]);
   etat.resume = resume;
+  if (resume.annotateur && resume.annotateur !== "defaut") {
+    $("sous-titre").textContent = "Annotateur : " + resume.annotateur + ". Vous constituez une référence : le Sas propose, vous relisez et corrigez.";
+  }
   etat.docs = liste.documents || [];
   majProgression();
   majAlertes();

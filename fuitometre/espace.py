@@ -188,11 +188,43 @@ def _chemin_document(espace: str | Path, doc_id: str) -> Path:
     return dossier_donnees(espace) / SOUS_DOCUMENTS / f"{doc_id}.json"
 
 
-def _chemin_annotation(espace: str | Path, doc_id: str) -> Path:
-    """Return the annotation path after validating the document identifier."""
+ANNOTATEUR_DEFAUT = "defaut"
+MOTIF_ANNOTATEUR = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,31}")
+
+
+class ReferenceAmbigue(ErreurMesure):
+    """Several annotators reviewed documents and no reference was chosen."""
+
+    def __init__(self, annotateurs: list[str]):
+        super().__init__(
+            "Plusieurs annotateurs ont relu des documents (" + ", ".join(annotateurs) + "). "
+            "Choisissez la référence avec --reference NOM, union ou intersection."
+        )
+
+
+def normaliser_annotateur(nom: str | None) -> str:
+    """Validate an annotator name and return its label (``defaut`` when none is given).
+
+    Raises:
+        ErreurMesure: If the name has characters other than letters, digits, ``_`` and ``-``.
+    """
+    if nom in (None, "", ANNOTATEUR_DEFAUT):
+        return ANNOTATEUR_DEFAUT
+    if not MOTIF_ANNOTATEUR.fullmatch(str(nom)):
+        raise ErreurMesure("Nom d'annotateur invalide : 1 à 32 lettres, chiffres, « _ » ou « - ».")
+    return str(nom)
+
+
+def _chemin_annotation(espace: str | Path, doc_id: str, annotateur: str | None = None) -> Path:
+    """Return the annotation path after validating the document identifier and the annotator.
+
+    The default annotator keeps the original location, so that existing workspaces still work.
+    """
     if not re.fullmatch(r"doc-\d{4,}", str(doc_id)):
         raise DocumentIntrouvable(f"Identifiant de document invalide : {doc_id!r}.")
-    return dossier_donnees(espace) / SOUS_ANNOTATIONS / f"{doc_id}.json"
+    nom = normaliser_annotateur(annotateur)
+    base = dossier_donnees(espace) / SOUS_ANNOTATIONS
+    return base / f"{doc_id}.json" if nom == ANNOTATEUR_DEFAUT else base / nom / f"{doc_id}.json"
 
 
 def _meta_document(manifeste: dict, doc_id: str) -> dict:
@@ -450,13 +482,13 @@ def importer_dossier(
     return manifeste
 
 
-def lister_documents(espace: str | Path) -> list[dict]:
-    """List the imported documents with their review status and entity count."""
+def lister_documents(espace: str | Path, annotateur: str | None = None) -> list[dict]:
+    """List the imported documents with their review status and entity count for one annotator."""
     manifeste = lire_manifeste(espace)
     resultat = []
     for meta in manifeste["documents"]:
         doc_id = meta["id"]
-        annotation = lire_annotation(espace, doc_id)
+        annotation = lire_annotation(espace, doc_id, annotateur)
         resultat.append({
             **meta,
             "relu": bool(annotation.get("relu")),
@@ -479,13 +511,20 @@ def lire_document(espace: str | Path, doc_id: str) -> dict:
         raise ErreurMesure(f"Document illisible : {doc_id}.") from e
 
 
-def lire_annotation(espace: str | Path, doc_id: str) -> dict:
-    """Read the annotation of a document, or return an empty annotation if it does not exist yet."""
+def lire_annotation(espace: str | Path, doc_id: str, annotateur: str | None = None) -> dict:
+    """Read the annotation of a document for one annotator.
+
+    A named annotator who has not saved anything yet starts from the Sas
+    proposals, like the default annotator does after the import.
+    """
     manifeste = lire_manifeste(espace)
     _meta_document(manifeste, doc_id)
-    chemin = _chemin_annotation(espace, doc_id)
+    chemin = _chemin_annotation(espace, doc_id, annotateur)
     if not chemin.exists():
-        return {"id": doc_id, "relu": False, "entites": [], "modifie": None}
+        initiales = []
+        if normaliser_annotateur(annotateur) != ANNOTATEUR_DEFAUT:
+            initiales = list(lire_document(espace, doc_id).get("propositions") or [])
+        return {"id": doc_id, "relu": False, "entites": initiales, "modifie": None}
     try:
         annotation = _lire_json(chemin)
     except (OSError, ValueError) as e:
@@ -499,7 +538,7 @@ def lire_annotation(espace: str | Path, doc_id: str) -> dict:
     return annotation
 
 
-def charger_document(espace: str | Path, doc_id: str) -> dict:
+def charger_document(espace: str | Path, doc_id: str, annotateur: str | None = None) -> dict:
     """Assemble the complete data of a document for the annotation page.
 
     Returns:
@@ -509,7 +548,7 @@ def charger_document(espace: str | Path, doc_id: str) -> dict:
     manifeste = lire_manifeste(espace)
     meta = _meta_document(manifeste, doc_id)
     document = lire_document(espace, doc_id)
-    annotation = lire_annotation(espace, doc_id)
+    annotation = lire_annotation(espace, doc_id, annotateur)
     annotation.pop("_format", None)
     return {
         "id": doc_id,
@@ -525,7 +564,9 @@ def charger_document(espace: str | Path, doc_id: str) -> dict:
     }
 
 
-def enregistrer_annotation(espace: str | Path, doc_id: str, entites, relu: bool) -> dict:
+def enregistrer_annotation(
+    espace: str | Path, doc_id: str, entites, relu: bool, annotateur: str | None = None,
+) -> dict:
     """Validate and save the corrected annotation of a document.
 
     Arguments:
@@ -533,6 +574,7 @@ def enregistrer_annotation(espace: str | Path, doc_id: str, entites, relu: bool)
         doc_id: Identifier of the document to annotate.
         entites: Entities retained by the annotator.
         relu: True only after a complete review and explicit confirmation.
+        annotateur: Name of the annotator, or ``None`` for the default one.
 
     Returns:
         Saved annotation, completed with the display information of the document.
@@ -554,7 +596,7 @@ def enregistrer_annotation(espace: str | Path, doc_id: str, entites, relu: bool)
         "entites": propres,
         "modifie": maintenant(),
     }
-    _ecrire_json(_chemin_annotation(espace, doc_id), annotation)
+    _ecrire_json(_chemin_annotation(espace, doc_id, annotateur), annotation)
     return {
         **annotation,
         "format": meta.get("format"),
@@ -566,7 +608,7 @@ def enregistrer_annotation(espace: str | Path, doc_id: str, entites, relu: bool)
     }
 
 
-def resume_annotations(espace: str | Path) -> dict:
+def resume_annotations(espace: str | Path, annotateur: str | None = None) -> dict:
     """Summarize the review progress and the items flagged during import.
 
     Returns:
@@ -574,7 +616,7 @@ def resume_annotations(espace: str | Path) -> dict:
         files, available types and status of each document.
     """
     manifeste = lire_manifeste(espace)
-    documents = lister_documents(espace)
+    documents = lister_documents(espace, annotateur)
     relus = sum(1 for d in documents if d["relu"])
     formats = Counter(d["format"] for d in documents)
     types = set(TYPES_ANNOTATION)
@@ -595,29 +637,112 @@ def resume_annotations(espace: str | Path) -> dict:
         "ignores": manifeste.get("ignores") or [],
         "pack": manifeste.get("pack"),
         "mode_detection": manifeste.get("mode_detection"),
+        "annotateur": normaliser_annotateur(annotateur),
         "types": sorted(types),
         "documents": documents,
     }
 
 
-def _documents_annotes(espace: str | Path, partiel: bool = False) -> tuple[list[dict], list[str]]:
-    """Prepare the reviewed documents in the format expected by the benchmark and the report."""
+def annotateurs_actifs(espace: str | Path) -> list[str]:
+    """Annotators who have confirmed the review of at least one document.
+
+    Returns:
+        Sorted labels; the default annotator is ``defaut``.
+    """
     manifeste = lire_manifeste(espace)
-    annotations = {meta["id"]: lire_annotation(espace, meta["id"]) for meta in manifeste["documents"]}
-    restants = [doc_id for doc_id, ann in annotations.items() if not ann.get("relu")]
+    base = dossier_donnees(espace) / SOUS_ANNOTATIONS
+    candidats = {ANNOTATEUR_DEFAUT}
+    if base.is_dir():
+        candidats.update(d.name for d in base.iterdir() if d.is_dir() and MOTIF_ANNOTATEUR.fullmatch(d.name))
+    actifs = []
+    for nom in sorted(candidats):
+        if any(lire_annotation(espace, meta["id"], nom).get("relu") for meta in manifeste["documents"]):
+            actifs.append(nom)
+    return actifs
+
+
+def _fusionner(listes: list[list[dict]], mode: str) -> list[dict]:
+    """Combine the entities of several annotators into one reference.
+
+    ``union`` keeps every annotated span, merging overlapping ones; ``intersection``
+    keeps the spans of the first annotator that every other annotator also marked
+    (overlapping, same type).
+    """
+    if mode == "intersection":
+        premiere, autres = listes[0], listes[1:]
+        return [
+            e for e in premiere
+            if all(any(o["type"] == e["type"] and o["debut"] < e["fin"] and e["debut"] < o["fin"] for o in autre)
+                   for autre in autres)
+        ]
+    toutes = sorted((e for liste in listes for e in liste), key=lambda e: (e["debut"], e["fin"]))
+    fusion: list[dict] = []
+    for e in toutes:
+        if fusion and e["debut"] < fusion[-1]["fin"]:
+            courant = fusion[-1]
+            if e["fin"] - e["debut"] > courant["_longueur"]:
+                courant["type"], courant["_longueur"] = e["type"], e["fin"] - e["debut"]
+            courant["fin"] = max(courant["fin"], e["fin"])
+        else:
+            fusion.append({**e, "_longueur": e["fin"] - e["debut"]})
+    return [{k: v for k, v in e.items() if k != "_longueur"} for e in fusion]
+
+
+def resoudre_reference(espace: str | Path, reference: str | None) -> tuple[str, list[str]]:
+    """Decide whose annotations serve as the reference of the measurement.
+
+    Arguments:
+        espace: Working folder.
+        reference: ``None`` (the only annotator), an annotator name, ``union`` or ``intersection``.
+
+    Returns:
+        The mode (``annotateur``, ``union`` or ``intersection``) and the annotators involved.
+
+    Raises:
+        ReferenceAmbigue: If several annotators reviewed documents and none was chosen.
+        ErreurMesure: If ``union`` or ``intersection`` is asked with fewer than two annotators.
+    """
+    actifs = annotateurs_actifs(espace)
+    if reference in (None, ""):
+        if len(actifs) > 1:
+            raise ReferenceAmbigue(actifs)
+        return "annotateur", [actifs[0] if actifs else ANNOTATEUR_DEFAUT]
+    if reference in ("union", "intersection"):
+        if len(actifs) < 2:
+            raise ErreurMesure(f"« {reference} » demande au moins deux annotateurs ayant relu des documents.")
+        return reference, actifs
+    return "annotateur", [normaliser_annotateur(reference)]
+
+
+def _documents_annotes(
+    espace: str | Path, partiel: bool = False, reference: str | None = None,
+) -> tuple[list[dict], list[str]]:
+    """Prepare the reviewed documents in the format expected by the benchmark and the report.
+
+    With several annotators, a document counts as reviewed only when every
+    annotator involved in the reference has confirmed it.
+    """
+    manifeste = lire_manifeste(espace)
+    mode, noms = resoudre_reference(espace, reference)
+    annotations = {
+        meta["id"]: [lire_annotation(espace, meta["id"], nom) for nom in noms]
+        for meta in manifeste["documents"]
+    }
+    restants = [d for d, anns in annotations.items() if not all(a.get("relu") for a in anns)]
     if restants and not partiel:
         raise ExportIncomplet(restants)
     docs = []
     for meta in manifeste["documents"]:
         doc_id = meta["id"]
-        ann = annotations[doc_id]
-        if not ann.get("relu"):
+        anns = annotations[doc_id]
+        if not all(a.get("relu") for a in anns):
             continue
         document = lire_document(espace, doc_id)
+        autorises = _types_autorises(manifeste, document)
+        longueur = len(document["texte"])
+        listes = [normaliser_entites(a.get("entites") or [], longueur, autorises) for a in anns]
         entites = normaliser_entites(
-            ann.get("entites") or [],
-            len(document["texte"]),
-            _types_autorises(manifeste, document),
+            listes[0] if len(listes) == 1 else _fusionner(listes, mode), longueur, autorises,
         )
         docs.append({
             "id": doc_id,
@@ -634,6 +759,7 @@ def exporter_jsonl(
     espace: str | Path,
     sortie: str | Path | None = None,
     partiel: bool = False,
+    reference: str | None = None,
 ) -> dict:
     """Write a JSONL file directly accepted by ``python -m sas.banc --docs``.
 
@@ -641,6 +767,7 @@ def exporter_jsonl(
         espace: Working folder containing the annotations.
         sortie: File to write, or ``None`` for ``donnees/export/annotes.jsonl``.
         partiel: Export only the reviewed documents instead of refusing the export.
+        reference: Annotator name, ``union`` or ``intersection``; ``None`` when a single annotator reviewed.
 
     Returns:
         File path, number of exported documents and completeness state.
@@ -649,7 +776,7 @@ def exporter_jsonl(
         ExportIncomplet: If some documents are not reviewed and ``partiel`` is false.
         AucunDocumentImportable: If no reviewed document is available.
     """
-    docs, restants = _documents_annotes(espace, partiel=partiel)
+    docs, restants = _documents_annotes(espace, partiel=partiel, reference=reference)
     if sortie is None:
         chemin = dossier_donnees(espace) / SOUS_EXPORT / EXPORT_DEFAUT
     else:
