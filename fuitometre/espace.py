@@ -308,6 +308,7 @@ def importer_dossier(
     pack: str = "rh",
     remplacer: bool = False,
     detecteur: Detecteur | None = None,
+    ocr: bool = False,
 ) -> dict:
     """Import a local folder and create the Sas proposals for each document.
 
@@ -321,6 +322,7 @@ def importer_dossier(
         pack: Sas detection pack (``rh`` by default or a YAML file).
         remplacer: Allow deleting an existing import in the workspace.
         detecteur: Already loaded detector instance, or ``None`` to create one.
+        ocr: Read PDFs without a text layer with the optional local OCR.
 
     Returns:
         Import manifest, with the selected documents and the flagged files.
@@ -385,7 +387,7 @@ def importer_dossier(
             manifeste["ignores"].append({"source": relatif, "raison": "Format non pris en charge."})
             continue
         try:
-            resultat = extraire_document(chemin)
+            resultat = extraire_document(chemin, ocr=ocr)
         except ErreurExtraction as e:
             manifeste["erreurs"].append({"source": relatif, "format": fmt, "raison": str(e)})
             continue
@@ -419,6 +421,7 @@ def importer_dossier(
             "propositions": propositions,
             "pages": resultat.pages,
             "pages_vides": resultat.pages_vides,
+            "ocr": resultat.ocr,
             "cree": maintenant(),
         }
         annotation = {
@@ -436,6 +439,7 @@ def importer_dossier(
             "caracteres": len(texte),
             "pages": resultat.pages,
             "pages_vides": resultat.pages_vides,
+            "ocr": resultat.ocr,
             "nb_propositions": len(propositions),
             "avertissements": avertissements,
         })

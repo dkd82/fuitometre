@@ -27,9 +27,7 @@ dependencies = [
     "uvicorn==0.58.0",
     "httpx==0.29.0",
     "PyYAML==6.0.5",
-    "spacy==3.8.21",
     "wordfreq==3.1.1",
-    "fr-core-news-md==3.8.0",
     "pypdf==7.4.2",
 ]
 
@@ -40,8 +38,19 @@ dev = [
     "build>=1.0",
     "twine>=5.0",
 ]
+nlp = [
+    "spacy==3.8.21",
+    "fr-core-news-md==3.8.0",
+]
+ocr = [
+    "pytesseract>=0.3.10",
+    "pypdfium2>=4.30",
+]
 pdf = [
     "reportlab>=4.0",
+]
+all = [
+    "fuitometre[nlp,ocr,pdf]",
 ]
 assets = [
     "reportlab>=4.0",

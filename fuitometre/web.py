@@ -119,13 +119,17 @@ def creer_app(espace: str | Path) -> FastAPI:
     return app
 
 
-def lancer_annotation(espace: str | Path, port: int = 8765, ouvrir: bool = False) -> None:
-    """Start the local server on the loopback interface only.
+def lancer_annotation(
+    espace: str | Path, port: int = 8765, ouvrir: bool = False, hote: str = "127.0.0.1",
+) -> None:
+    """Start the local server, on the loopback interface unless told otherwise.
 
     Arguments:
         espace: Working folder to annotate.
         port: TCP port between 1024 and 65535.
         ouvrir: Open the default browser as soon as the server starts.
+        hote: Interface to listen on. Keep ``127.0.0.1`` except inside a container
+            whose port is published on the host loopback only.
 
     Raises:
         ErreurMesure: If the port is invalid or if uvicorn is not installed.
@@ -141,4 +145,4 @@ def lancer_annotation(espace: str | Path, port: int = 8765, ouvrir: bool = False
         minuteur = threading.Timer(0.9, lambda: webbrowser.open(f"http://127.0.0.1:{int(port)}/"))
         minuteur.daemon = True
         minuteur.start()
-    uvicorn.run(app, host="127.0.0.1", port=int(port), access_log=False, log_level="warning")
+    uvicorn.run(app, host=hote, port=int(port), access_log=False, log_level="warning")

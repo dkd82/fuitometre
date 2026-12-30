@@ -1,0 +1,75 @@
+name: docker
+
+on:
+  pull_request:
+    paths:
+      - Dockerfile.fuitometre
+      - pyproject.toml
+      - fuitometre/**
+      - sas/**
+      - .github/workflows/docker.yml
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build the image for a smoke test
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile.fuitometre
+          load: true
+          tags: fuitometre:ci
+
+      - name: Run the fictitious demo without network
+        run: |
+          docker run --rm --network none fuitometre:ci demo --espace /espace/demo
+          docker run --rm --network none fuitometre:ci --help
+
+      - name: Check that OCR is available in the image
+        run: |
+          docker run --rm --network none --entrypoint python fuitometre:ci -c \
+            "from fuitometre.ocr import verifier_disponible; verifier_disponible(); print('OCR disponible')"
+
+      - name: Log in to GHCR
+        if: github.event_name == 'release' || github.event_name == 'workflow_dispatch'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Image tags
+        if: github.event_name == 'release' || github.event_name == 'workflow_dispatch'
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/dkd82/fuitometre
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=raw,value=latest,enable=${{ github.event_name == 'release' }}
+            type=ref,event=branch
+
+      - name: Push the image
+        if: github.event_name == 'release' || github.event_name == 'workflow_dispatch'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile.fuitometre
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}

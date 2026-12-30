@@ -7,3 +7,9 @@ rapport-fuite.html
 espace-mesure/
 demo-fuitometre/
 espace-fuitometre/
+.git
+.github
+site
+dist
+build
+*.egg-info

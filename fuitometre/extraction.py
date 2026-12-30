@@ -2,7 +2,7 @@
 
 No file is sent over the network. The supported formats are TXT, DOCX, PDF
 containing text and EML. A PDF without extractable text is not ignored: it is
-flagged as probably scanned. Read errors and unknown formats are raised as
+flagged as probably scanned, unless the optional local OCR is enabled. Read errors and unknown formats are raised as
 :class:`ErreurExtraction` or as an explicit result, so that the import can list
 them in the manifest.
 """
@@ -37,6 +37,7 @@ class ResultatExtraction:
         scanne: True when the PDF contains no extractable text.
         pages: Number of pages for a PDF, ``None`` for the other formats.
         pages_vides: Number of PDF pages without extractable text.
+        ocr: True when the text comes from the optional OCR instead of a text layer.
         avertissements: Non-blocking messages to report to the user.
     """
 
@@ -45,6 +46,7 @@ class ResultatExtraction:
     scanne: bool = False
     pages: int | None = None
     pages_vides: int = 0
+    ocr: bool = False
     avertissements: list[str] = field(default_factory=list)
 
 
@@ -345,17 +347,19 @@ def extraire_eml(chemin: str | Path) -> str:
     return "\n\n".join(morceaux)
 
 
-def extraire_document(chemin: str | Path) -> ResultatExtraction:
+def extraire_document(chemin: str | Path, ocr: bool = False) -> ResultatExtraction:
     """Extract a file according to its extension.
 
     Arguments:
         chemin: TXT, DOCX, PDF or EML file to read locally.
+        ocr: Run the optional local OCR on PDFs without a text layer.
 
     Returns:
         Normalized result indicating the format, the text and any pages.
 
     Raises:
         ErreurExtraction: If the format is not supported or if extraction fails.
+        OcrIndisponible: If ``ocr`` is requested and OCR cannot run.
     """
     chemin = Path(chemin)
     fmt = format_fichier(chemin)
@@ -367,6 +371,16 @@ def extraire_document(chemin: str | Path) -> ResultatExtraction:
         return ResultatExtraction(fmt, normaliser_texte(extraire_docx(chemin)))
     if fmt == "PDF":
         resultat = extraire_pdf(chemin)
+        if ocr and resultat.scanne:
+            from .ocr import ocr_pdf
+
+            texte, _ = ocr_pdf(chemin)
+            if texte.strip():
+                resultat.texte = texte
+                resultat.scanne = False
+                resultat.ocr = True
+                resultat.pages_vides = 0
+                resultat.avertissements.append("Texte reconnu par OCR : des erreurs de lecture sont possibles.")
         resultat.texte = normaliser_texte(resultat.texte)
         return resultat
     if fmt == "EML":

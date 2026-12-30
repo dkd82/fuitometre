@@ -35,7 +35,27 @@ Pour supprimer la démo : `python -m fuitometre purger --espace demo-fuitometre 
 Installation par PyPI (Python 3.11 à 3.13) :
 
 ```bash
-pip install fuitometre
+pip install "fuitometre[nlp,pdf]"       # modèle de langue français et rapport PDF
+pip install "fuitometre[all]"           # avec l'OCR local (programme Tesseract requis)
+pip install fuitometre                   # minimal : détection par règles seules
+```
+
+Sans l'extra `nlp`, la détection des noms de personnes repose sur les règles seules : l'outil l'indique et le rapport précise le mode, car le taux mesuré ne vaut que pour ce mode. L'OCR (`importer --ocr`) demande l'extra `ocr` et Tesseract avec les données françaises (`apt install tesseract-ocr tesseract-ocr-fra`) ; le texte reconnu peut contenir des erreurs de lecture, ce que le rapport signale.
+
+### Docker
+
+Une image avec le modèle de langue, l'OCR et le rapport PDF est construite depuis `Dockerfile.fuitometre` et publiée à chaque release sous `ghcr.io/dkd82/fuitometre`. Les documents et l'espace de travail sont montés depuis la machine ; utilisez `--network none` pour toutes les étapes sauf la page d'annotation.
+
+```bash
+docker run --rm --network none -v "$PWD/documents:/documents:ro" -v "$PWD/espace:/espace" \
+  ghcr.io/dkd82/fuitometre importer --source /documents --espace /espace --ocr
+
+# La page d'annotation demande un port publié, sur le loopback de la machine uniquement
+docker run --rm -p 127.0.0.1:8765:8765 -v "$PWD/espace:/espace" \
+  ghcr.io/dkd82/fuitometre annoter --espace /espace --hote 0.0.0.0
+
+docker run --rm --network none -v "$PWD/espace:/espace" \
+  ghcr.io/dkd82/fuitometre rapport --espace /espace --pdf --dpia
 ```
 
 Depuis un clone du dépôt :

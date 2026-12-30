@@ -35,7 +35,27 @@ To remove the demo: `python -m fuitometre purger --espace demo-fuitometre --oui 
 Installation (Python 3.11 to 3.13):
 
 ```bash
-pip install fuitometre
+pip install "fuitometre[nlp,pdf]"       # French language model and PDF report
+pip install "fuitometre[all]"           # also the local OCR (needs the Tesseract program)
+pip install fuitometre                   # minimal: detection by rules only
+```
+
+Without the `nlp` extra, person-name detection relies on rules only; the tool warns about it and the report states the mode, because the measured rate only holds for that mode. The OCR (`importer --ocr`) needs the `ocr` extra and Tesseract with French data (`apt install tesseract-ocr tesseract-ocr-fra`); OCR text may contain reading errors, so the report flags it.
+
+### Docker
+
+An image with the language model, OCR and PDF report is built from `Dockerfile.fuitometre` and published on release as `ghcr.io/dkd82/fuitometre`. Documents and workspace are mounted from the host; use `--network none` for every step except the annotation page.
+
+```bash
+docker run --rm --network none -v "$PWD/documents:/documents:ro" -v "$PWD/espace:/espace" \
+  ghcr.io/dkd82/fuitometre importer --source /documents --espace /espace --ocr
+
+# The annotation page needs a published port, on the host loopback only
+docker run --rm -p 127.0.0.1:8765:8765 -v "$PWD/espace:/espace" \
+  ghcr.io/dkd82/fuitometre annoter --espace /espace --hote 0.0.0.0
+
+docker run --rm --network none -v "$PWD/espace:/espace" \
+  ghcr.io/dkd82/fuitometre rapport --espace /espace --pdf --dpia
 ```
 
 From a clone of the repository:
