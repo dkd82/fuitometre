@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sécurité et conformité | Fuitomètre</title>
+  <meta name="description" content="Modèle de menace, engagements et limites de Fuitomètre : traitement local, aucun appel réseau, rapport agrégé, purge explicite, signalement de vulnérabilité.">
+  <meta name="theme-color" content="#12302d">
+  <link rel="canonical" href="https://fuitometre.optidata-services.com/securite.html">
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/styles.css">
+  <script src="/assets/app.js" defer></script>
+    <meta property="og:type" content="website">
+  <meta property="og:locale" content="fr_FR">
+  <meta property="og:site_name" content="Fuitomètre">
+  <meta property="og:title" content="Sécurité et conformité | Fuitomètre">
+  <meta property="og:description" content="Mesurez ce que votre pseudonymisation laisse encore passer. Local par conception, preuve chiffrée, rapport DSI/DPO sans valeur réelle.">
+  <meta property="og:url" content="https://fuitometre.optidata-services.com/securite.html">
+  <meta property="og:image" content="https://fuitometre.optidata-services.com/assets/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Fuitomètre : la fuite ne se suppose pas, elle se mesure.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Sécurité et conformité | Fuitomètre">
+  <meta name="twitter:description" content="Mesurez ce que votre pseudonymisation laisse encore passer. Local par conception, preuve chiffrée, rapport DSI/DPO sans valeur réelle.">
+  <meta name="twitter:image" content="https://fuitometre.optidata-services.com/assets/og-image.png">
+  </head>
+<body>
+<a class="sursaut" href="#contenu">Aller au contenu</a>
+<header class="site-entete" id="haut">
+  <div class="conteneur barre">
+    <a class="marque" href="/" aria-label="Fuitomètre, accueil">
+      <img src="/assets/favicon.svg" alt="" width="40" height="40">
+      <span class="marque-texte">Fuitomètre</span>
+    </a>
+    <nav class="navigation" id="navigation" aria-label="Navigation principale">
+      <a href="/">Accueil</a>
+      <a href="/#methode">La méthode</a>
+      <a href="/#faq">FAQ</a>
+    </nav>
+    <a class="bouton bouton-petit bouton-entete" href="/#contact">Diagnostic pilote</a>
+    <button class="bouton-menu" type="button" aria-expanded="false" aria-controls="navigation" aria-label="Ouvrir le menu">
+      <span></span><span></span><span></span>
+    </button>
+  </div>
+</header>
+<main id="contenu">
+  <section class="section" aria-labelledby="titre-securite">
+    <div class="conteneur">
+      <div class="entete-section">
+        <p class="surtitre sombre">Sécurité et conformité</p>
+        <h1 id="titre-securite">Ce que Fuitomètre garantit, et ce qu'il ne garantit pas.</h1>
+        <p>Une DSI ou un DPO doit pouvoir juger l'outil sans nous croire sur parole. Cette page résume le modèle de menace et renvoie au code source, public sous licence Apache-2.0.</p>
+      </div>
+      <div class="grille-trois">
+        <article class="carte-probleme"><span class="numero-carte">01</span><h2>Traitement local</h2>
+          <p>L'import, l'annotation, la mesure, le rapport et la purge s'exécutent sur la machine du client. La page d'annotation n'écoute que sur <code>127.0.0.1</code>. L'outil ne fait aucun appel réseau et n'embarque ni télémétrie, ni CDN, ni police distante.</p></article>
+        <article class="carte-probleme"><span class="numero-carte">02</span><h2>Rapport agrégé</h2>
+          <p>Le rapport HTML et son JSON ne contiennent que des comptes et des taux : aucune valeur réelle, aucun nom de fichier, aucun identifiant de document. Il peut être partagé avec la DSI et le DPO.</p></article>
+        <article class="carte-probleme"><span class="numero-carte">03</span><h2>Purge explicite</h2>
+          <p>La commande <code>purger</code> supprime les documents importés, les annotations et les exports locaux, après confirmation. Seuls les rapports agrégés restent, sauf option <code>--tout</code>. Un export copié ailleurs doit être supprimé séparément.</p></article>
+      </div>
+    </div>
+  </section>
+  <section class="section section-comparaison" aria-labelledby="titre-limites">
+    <div class="conteneur">
+      <div class="entete-section">
+        <h2 id="titre-limites">Limites assumées</h2>
+        <p>Fuitomètre mesure une fuite résiduelle ; il ne pseudonymise pas, n'anonymise pas et ne prouve pas l'absence de fuite.</p>
+      </div>
+      <ul>
+        <li>Seules les données directes annotées sont comptées ; les données indirectes (salaire, fonction rare, santé, contexte) ne le sont pas.</li>
+        <li>La relecture humaine reste imparfaite ; la relecture intégrale du texte brut limite les oublis sans les supprimer.</li>
+        <li>Les PDF scannés, images, pièces jointes d'e-mail et en-têtes ou pieds de page DOCX ne sont pas extraits ; ils sont signalés, jamais ignorés en silence.</li>
+        <li>Le résultat dépend de la version du détecteur et du pack utilisés, et de l'échantillon fourni. L'intervalle de confiance de Wilson à 95 % rend cette incertitude visible.</li>
+        <li>La pseudonymisation n'est pas une anonymisation : le RGPD continue de s'appliquer.</li>
+      </ul>
+      <p>Méthode détaillée : <a href="https://github.com/dkd82/fuitometre/blob/main/docs/methodology.md" rel="noopener">docs/methodology.md</a>.</p>
+    </div>
+  </section>
+  <section class="section" aria-labelledby="titre-divulgation">
+    <div class="conteneur">
+      <div class="entete-section">
+        <h2 id="titre-divulgation">Signaler une vulnérabilité</h2>
+        <p>Les signalements se font en privé via le <a href="https://github.com/dkd82/fuitometre/security/advisories/new" rel="noopener">signalement privé de GitHub</a>, sans document réel joint. Nous visons un accusé de réception sous 7 jours. Voir la <a href="https://github.com/dkd82/fuitometre/blob/main/SECURITY.md" rel="noopener">politique de sécurité</a> et le <a href="/.well-known/security.txt">fichier security.txt</a>.</p>
+        <p>Ce site ne dépose aucun cookie, n'utilise aucun traceur et ne charge aucune ressource distante.</p>
+      </div>
+    </div>
+  </section>
+</main>
+<footer class="pied">
+  <div class="conteneur pied-bas">
+    <span>© 2026 Optidata Services, Fuitomètre</span>
+    <a href="/">Retour à l'accueil</a>
+  </div>
+</footer>
+</body>
+</html>
