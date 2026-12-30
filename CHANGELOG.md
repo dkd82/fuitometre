@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `fuitometre rapport --pdf`: PDF report with a validation block for the DPO (optional `reportlab`, `pip install "fuitometre[pdf]"`).
+- `fuitometre rapport --dpia`: Markdown annex pre-filled for a data protection impact assessment, with explicit `[À COMPLÉTER]` fields.
+- `fuitometre comparer`: compare two aggregated JSON reports over time, with a warning when the samples differ.
+- Reports now carry the tool version, a SHA-256 fingerprint of the measured sample (no content) and prioritized recommendations, including a recommended sample size.
+
 ## [0.1.1] - 2026-12-30
 
 ### Added

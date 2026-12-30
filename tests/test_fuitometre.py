@@ -504,3 +504,85 @@ def test_site_vitrine_statique_sans_ressource_distante():
     deploiement = (RACINE / "DEPLOIEMENT.md").read_text(encoding="utf-8")
     assert "fuitometre.optidata-services.com" in deploiement
     assert "91.134.136.207" in deploiement
+
+
+def _espace_demo(tmp_path):
+    from fuitometre.demo import executer_demo
+
+    espace = tmp_path / "demo"
+    executer_demo(espace)
+    return espace
+
+
+def test_rapport_contient_empreinte_stable_et_recommandations(tmp_path):
+    espace = _espace_demo(tmp_path)
+    premier = construire_statistiques(espace)
+    second = construire_statistiques(espace)
+    empreinte = premier["tracabilite"]["empreinte_jeu_mesure"]
+    assert re.fullmatch(r"[0-9a-f]{64}", empreinte)
+    assert empreinte == second["tracabilite"]["empreinte_jeu_mesure"]
+    assert premier["recommandations"]
+    assert any("matricule" in r["sujet"] for r in premier["recommandations"])
+    # L'empreinte ne contient aucun texte du corpus.
+    assert "Dupont" not in json.dumps(premier, ensure_ascii=False)
+
+
+def test_rapport_pdf_et_annexe_dpia(tmp_path, capsys):
+    pytest.importorskip("reportlab")
+    from pypdf import PdfReader
+
+    espace = _espace_demo(tmp_path)
+    capsys.readouterr()
+    assert cli.main(["rapport", "--espace", str(espace), "--pdf", "--dpia"]) == 0
+    sortie = capsys.readouterr().out
+    pdf = espace / "rapports" / "rapport-fuitometre.pdf"
+    dpia = espace / "rapports" / "rapport-fuitometre-annexe-dpia.md"
+    assert str(pdf) in sortie and str(dpia) in sortie
+    lecteur = PdfReader(str(pdf))
+    texte_pdf = " ".join(p.extract_text() for p in lecteur.pages)
+    assert "Rapport du Fuitomètre" in texte_pdf and "Validé par le DPO" in texte_pdf
+    markdown = dpia.read_text(encoding="utf-8")
+    assert "[À COMPLÉTER" in markdown and "art. 35 du RGPD" in markdown
+    stats = json.loads((espace / "rapports" / "rapport-fuitometre.json").read_text(encoding="utf-8"))
+    assert stats["tracabilite"]["empreinte_jeu_mesure"] in texte_pdf.replace("\n", "")
+    for texte in (texte_pdf, markdown):
+        assert "REF-7741" not in texte and "marie" not in texte.lower()
+
+
+def test_rapport_pdf_sans_reportlab_est_refuse_proprement(tmp_path, monkeypatch, capsys):
+    from fuitometre import rapport_pdf
+
+    def absent():
+        raise rapport_pdf.PdfIndisponible("reportlab absent")
+
+    monkeypatch.setattr(rapport_pdf, "verifier_disponible", absent)
+    espace = _espace_demo(tmp_path)
+    capsys.readouterr()
+    assert cli.main(["rapport", "--espace", str(espace), "--pdf"]) == 2
+    assert "reportlab absent" in capsys.readouterr().err
+
+
+def test_comparaison_de_deux_rapports(tmp_path, capsys):
+    from fuitometre.comparaison import RapportInvalide, comparer, comparer_fichiers
+
+    espace = _espace_demo(tmp_path)
+    avant = construire_statistiques(espace)
+    assert comparer(avant, avant)["meme_echantillon"] is True
+    apres = json.loads(json.dumps(avant))
+    apres["taux_fuite"]["taux_pourcent"] = 0.0
+    apres["taux_fuite"]["ic95_pourcent"] = [0.0, 0.5]
+    apres["tracabilite"]["empreinte_jeu_mesure"] = "0" * 64
+    resultat = comparer(avant, apres)
+    assert resultat["sens"] == "baisse" and resultat["intervalles_disjoints"] is True
+    assert resultat["avertissements"]
+
+    chemin_a, chemin_b = tmp_path / "a.json", tmp_path / "b.json"
+    chemin_a.write_text(json.dumps(avant), encoding="utf-8")
+    chemin_b.write_text(json.dumps(apres), encoding="utf-8")
+    assert comparer_fichiers(chemin_a, chemin_b)["variation_points"] < 0
+    assert cli.main(["comparer", "--avant", str(chemin_a), "--apres", str(chemin_b)]) == 0
+    assert "Baisse" in capsys.readouterr().out
+    (tmp_path / "x.json").write_text("{}", encoding="utf-8")
+    with pytest.raises(RapportInvalide):
+        comparer_fichiers(tmp_path / "x.json", chemin_a)
+    assert cli.main(["comparer", "--avant", str(tmp_path / "x.json"), "--apres", str(chemin_a)]) == 2
