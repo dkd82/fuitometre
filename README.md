@@ -1,5 +1,10 @@
 # Fuitomètre
 
+[![CI](https://github.com/dkd82/fuitometre/actions/workflows/ci.yml/badge.svg)](https://github.com/dkd82/fuitometre/actions/workflows/ci.yml)
+[![PyPI](https://img.shields.io/pypi/v/fuitometre.svg)](https://pypi.org/project/fuitometre/)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+[![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)](https://www.python.org/downloads/)
+
 **Leaks are not assumed, they are measured.**
 
 Fuitomètre measures, with evidence, what still leaks from a pseudonymization pipeline, starting with the Sas. The client imports documents on their own machine, a person reviews and annotates every text, then Fuitomètre produces a JSONL export, an aggregated report for IT security and the DPO, and a purge command. **No document leaves the machine and no network call is made.**
