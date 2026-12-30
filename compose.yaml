@@ -1,0 +1,19 @@
+services:
+  sas:
+    build: .
+    ports: ["127.0.0.1:8400:8400"]   # accessible depuis cette machine seulement
+    environment:
+      SAS_DEMO: "1"                  # page de démo ; mettre 0 hors démonstration
+      SAS_PACK: rh
+      SAS_STRICT: "1"                # retient la requête tant qu'un mot est douteux
+      SAS_UPSTREAM_URL: ${SAS_UPSTREAM_URL:-}   # vide = LLM simulé
+      SAS_UPSTREAM_KEY: ${SAS_UPSTREAM_KEY:-}
+      SAS_MODEL: ${SAS_MODEL:-}
+      SAS_API_KEY: ${SAS_API_KEY:-}
+    read_only: true
+    tmpfs: [/tmp]
+
+  site:
+    build: ./site
+    ports: ["127.0.0.1:8210:80"]     # site vitrine derrière Nginx et TLS
+    restart: unless-stopped

@@ -1,0 +1,39 @@
+# Pack métier RH. Copiez ce fichier pour créer un autre pack (santé, juridique...).
+nom: rh
+
+# Termes propres à l'entreprise à masquer : noms de projets, clients, filiales...
+# La casse est ignorée. Chaque terme est remplacé par [TYPE_n].
+dictionnaire:
+  PROJET: ["Projet Mistigri", "Opération Belladone"]
+  CLIENT: ["Verlaine Mécanique"]
+
+# Expressions régulières propres à l'entreprise.
+motifs:
+  MATRICULE: ['\bMAT[-\s]?\d{4,8}\b', '(?i:matricule)\s*(?:n°|:)?\s*(\d{4,8})\b']
+
+# Mots que le modèle de langue prend parfois à tort pour des personnes.
+jamais_masquer:
+  - Bonjour
+  - Cordialement
+  - Madame
+  - Monsieur
+  - Direction
+  - Ressources Humaines
+  - Convention Collective
+  - Syntec
+  - Code du travail
+  - France Travail
+  - Python
+  - Excel
+  - Word
+  - Teams
+  - Power BI
+  - RGPD
+  - Matricule
+  - Attestation
+  - Soussignée
+  - Soussigné
+  - RIB
+  - Java
+  - Kubernetes
+  - Évaluateur

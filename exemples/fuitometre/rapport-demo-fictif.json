@@ -1,0 +1,149 @@
+{
+  "produit": "Fuitomètre",
+  "fictif": true,
+  "titre": "Rapport du Fuitomètre",
+  "sous_titre": "Mesure des fuites résiduelles de la pseudonymisation",
+  "destinataires": "DSI et DPO",
+  "date": "2026-12-30",
+  "pack": "rh",
+  "mode_detection": "règles + modèle français",
+  "partiel": false,
+  "documents": {
+    "importes": 5,
+    "annotes": 5,
+    "non_relus": 0,
+    "formats": {
+      "DOCX": 1,
+      "EML": 1,
+      "PDF": 1,
+      "TXT": 2
+    },
+    "scannes_exclus": 1,
+    "fichiers_vides": 0,
+    "erreurs_extraction": 0,
+    "fichiers_ignores": 0
+  },
+  "taux_fuite": {
+    "documents_avec_fuite": 1,
+    "documents": 5,
+    "taux_pourcent": 20.0,
+    "ic95_pourcent": [
+      3.62,
+      62.45
+    ],
+    "methode_intervalle": "Wilson, seuil de confiance 95 %"
+  },
+  "par_type": [
+    {
+      "type": "PERSONNE",
+      "presentes": 16,
+      "non_masquees": 0,
+      "protegees": 16,
+      "taux_protection_pourcent": 100.0,
+      "taux_fuite_pourcent": 0.0
+    },
+    {
+      "type": "EMAIL",
+      "presentes": 8,
+      "non_masquees": 0,
+      "protegees": 8,
+      "taux_protection_pourcent": 100.0,
+      "taux_fuite_pourcent": 0.0
+    },
+    {
+      "type": "ADRESSE",
+      "presentes": 3,
+      "non_masquees": 0,
+      "protegees": 3,
+      "taux_protection_pourcent": 100.0,
+      "taux_fuite_pourcent": 0.0
+    },
+    {
+      "type": "TELEPHONE",
+      "presentes": 3,
+      "non_masquees": 0,
+      "protegees": 3,
+      "taux_protection_pourcent": 100.0,
+      "taux_fuite_pourcent": 0.0
+    },
+    {
+      "type": "MATRICULE",
+      "presentes": 2,
+      "non_masquees": 1,
+      "protegees": 1,
+      "taux_protection_pourcent": 50.0,
+      "taux_fuite_pourcent": 50.0
+    },
+    {
+      "type": "PROJET",
+      "presentes": 1,
+      "non_masquees": 0,
+      "protegees": 1,
+      "taux_protection_pourcent": 100.0,
+      "taux_fuite_pourcent": 0.0
+    },
+    {
+      "type": "CLIENT",
+      "presentes": 1,
+      "non_masquees": 0,
+      "protegees": 1,
+      "taux_protection_pourcent": 100.0,
+      "taux_fuite_pourcent": 0.0
+    }
+  ],
+  "par_format": [
+    {
+      "format": "TXT",
+      "documents": 2,
+      "avec_fuite": 1,
+      "taux_fuite_pourcent": 50.0,
+      "ic95_pourcent": [
+        9.45,
+        90.55
+      ]
+    },
+    {
+      "format": "DOCX",
+      "documents": 1,
+      "avec_fuite": 0,
+      "taux_fuite_pourcent": 0.0,
+      "ic95_pourcent": [
+        0,
+        79.35
+      ]
+    },
+    {
+      "format": "EML",
+      "documents": 1,
+      "avec_fuite": 0,
+      "taux_fuite_pourcent": 0.0,
+      "ic95_pourcent": [
+        0,
+        79.35
+      ]
+    },
+    {
+      "format": "PDF",
+      "documents": 1,
+      "avec_fuite": 0,
+      "taux_fuite_pourcent": 0.0,
+      "ic95_pourcent": [
+        0,
+        79.35
+      ]
+    }
+  ],
+  "indicateurs": {
+    "donnees_presentes": 34,
+    "donnees_non_masquees": 1,
+    "taux_donnees_non_masquees_pourcent": 2.94,
+    "masquages_inutiles": 0,
+    "jetons_produits": 29,
+    "taux_masquages_inutiles_pourcent": 0.0,
+    "restaurations_exactes": 5,
+    "taux_restauration_exacte_pourcent": 100.0,
+    "documents_bloques": 0,
+    "documents_avec_alerte": 2,
+    "documents_fuites_signalees": 0
+  }
+}

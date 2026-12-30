@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://fuitometre.optidata-services.com/sitemap.xml

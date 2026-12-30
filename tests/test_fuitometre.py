@@ -1,0 +1,506 @@
+"""Tests de bout en bout de Fuitomètre sur documents strictement fictifs."""
+from __future__ import annotations
+
+import json
+import re
+import shutil
+import subprocess
+import sys
+from email.message import EmailMessage
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+from fuitometre import cli
+from fuitometre.espace import (
+    EspaceOccupe,
+    EspaceVide,
+    ExportIncomplet,
+    PurgeNonConfirmee,
+    charger_document,
+    enregistrer_annotation,
+    exporter_jsonl,
+    importer_dossier,
+    lire_manifeste,
+    purger_espace,
+    resume_annotations,
+)
+from fuitometre.extraction import extraire_document
+from fuitometre.rapport import construire_statistiques, generer_rapport
+from fuitometre.web import creer_app
+from sas import banc
+
+RACINE = Path(__file__).resolve().parents[1]
+EXEMPLES = RACINE / "exemples" / "fuitometre" / "documents_fictifs"
+
+
+def _copie_exemples(tmp_path: Path) -> Path:
+    source = tmp_path / "source"
+    shutil.copytree(EXEMPLES, source)
+    return source
+
+
+def _span(texte: str, extrait: str) -> tuple[int, int]:
+    debut = texte.index(extrait)
+    return debut, debut + len(extrait)
+
+
+def _source_mini(tmp_path: Path) -> Path:
+    source = tmp_path / "source_mini"
+    source.mkdir()
+    (source / "a.txt").write_text(
+        "Dossier REF-7741 de Marie Dupont. Courriel : marie.dupont@example.test.\n",
+        encoding="utf-8",
+    )
+    msg = EmailMessage()
+    msg["From"] = "Service fictif <service@example.test>"
+    msg["To"] = "rh@example.test"
+    msg["Subject"] = "Point fictif"
+    msg["Date"] = "Tue, 15 Dec 2026 10:00:00 +0100"
+    msg.set_content("Bonjour, appelez le 06 12 34 56 78.\n")
+    (source / "b.eml").write_bytes(msg.as_bytes())
+    return source
+
+
+def test_import_formats_signale_pdf_scanne_et_erreurs(tmp_path, capsys):
+    source = _copie_exemples(tmp_path)
+    (source / "vide.txt").write_text("   \n\n", encoding="utf-8")
+    (source / "note.csv").write_text("a,b\n1,2\n", encoding="utf-8")
+    (source / "casse.docx").write_bytes(b"ceci n'est pas un zip")
+    espace = tmp_path / "espace"
+
+    code = cli.main(["importer", "--source", str(source), "--espace", str(espace)])
+    sortie = capsys.readouterr().out
+    assert code == 0
+    assert "5 document(s) importé(s)" in sortie
+    assert "PDF probablement scannés, NON importés" in sortie
+    assert "scan_sans_texte.pdf" in sortie
+    assert "vide.txt" in sortie and "casse.docx" in sortie and "note.csv" in sortie
+
+    manifeste = lire_manifeste(espace)
+    par_source = {d["source"]: d for d in manifeste["documents"]}
+    assert set(par_source) == {
+        "archives/avenant.txt",
+        "courrier.pdf",
+        "entretien.docx",
+        "message.eml",
+        "note_rh.txt",
+    }
+    assert {d["format"] for d in manifeste["documents"]} == {"TXT", "DOCX", "PDF", "EML"}
+    assert [s["source"] for s in manifeste["scannes"]] == ["scan_sans_texte.pdf"]
+    assert "scanné" in manifeste["scannes"][0]["raison"].lower()
+    assert [v["source"] for v in manifeste["vides"]] == ["vide.txt"]
+    assert [e["source"] for e in manifeste["erreurs"]] == ["casse.docx"]
+    assert [i["source"] for i in manifeste["ignores"]] == ["note.csv"]
+
+    docs = {d["source"]: charger_document(espace, d["id"]) for d in manifeste["documents"]}
+    assert "Camille Durand" in docs["note_rh.txt"]["texte"]
+    assert "Projet Mistigri" in docs["note_rh.txt"]["texte"]
+    assert "Nom | Prénom | Courriel" in docs["entretien.docx"]["texte"]
+    assert "Durand | Camille" in docs["entretien.docx"]["texte"]
+    assert "camille.durand@exemple.test" in docs["courrier.pdf"]["texte"]
+    assert docs["courrier.pdf"]["pages"] == 1
+    assert "Objet : Dossier fictif de Camille Durand" in docs["message.eml"]["texte"]
+    assert "Le dossier fictif de Camille Durand est prêt" in docs["message.eml"]["texte"]
+    assert "<html>" not in docs["message.eml"]["texte"]
+
+    for doc in docs.values():
+        assert doc["relu"] is False
+        assert doc["entites"] == doc["propositions"]
+
+    resume = resume_annotations(espace)
+    assert resume["total"] == 5 and resume["relus"] == 0
+    assert resume["scannes"][0]["source"] == "scan_sans_texte.pdf"
+    assert set(resume["formats"]) == {"DOCX", "EML", "PDF", "TXT"}
+
+    with pytest.raises(EspaceOccupe):
+        importer_dossier(source, espace)
+    manifeste2 = importer_dossier(source, espace, remplacer=True)
+    assert len(manifeste2["documents"]) == 5
+
+
+def test_eml_html_et_pdf_sans_texte(tmp_path):
+    msg = EmailMessage()
+    msg["From"] = "Alice Fictive <alice@example.test>"
+    msg["To"] = "bob@example.test"
+    msg["Subject"] = "HTML fictif"
+    msg.set_content("<html><body><p>Bonjour <b>Alice</b>,</p><p>Texte lisible.</p></body></html>", subtype="html")
+    chemin = tmp_path / "html.eml"
+    chemin.write_bytes(msg.as_bytes())
+    resultat = extraire_document(chemin)
+    assert resultat.format == "EML" and resultat.scanne is False
+    assert "Bonjour Alice" in resultat.texte and "Texte lisible." in resultat.texte
+    assert "<p>" not in resultat.texte
+
+    scan = extraire_document(EXEMPLES / "scan_sans_texte.pdf")
+    assert scan.format == "PDF" and scan.scanne is True and scan.texte == ""
+    assert scan.pages == 1
+
+
+def test_page_locale_annotation_ajout_retrait_et_relu(tmp_path):
+    espace = tmp_path / "espace"
+    importer_dossier(EXEMPLES, espace)
+    client = TestClient(creer_app(espace))
+
+    page = client.get("/")
+    assert page.status_code == 200
+    assert "texte-brut" in page.text and "zone-texte" in page.text
+    assert "lu-brut" in page.text and "confirme" in page.text
+    assert "default-src 'self'" in page.headers["content-security-policy"]
+    assert "connect-src 'self'" in page.headers["content-security-policy"]
+    assert page.headers["cache-control"] == "no-store"
+
+    js = client.get("/static/annotateur.js").text
+    assert "fetch(" in js and "relu: true" in js
+    assert "afficherEtape(doc.relu ? 2 : 1)" in js
+    for nom in ("annotateur.html", "annotateur.css", "annotateur.js"):
+        contenu = (Path(__file__).parent.parent / "fuitometre" / "static" / nom).read_text(encoding="utf-8")
+        assert not re.search(r"https?://", contenu), f"URL distante dans {nom}"
+
+    etat = client.get("/api/etat").json()
+    assert etat["total"] == 5 and etat["relus"] == 0 and etat["restants"] == 5
+    assert etat["scannes"][0]["source"] == "scan_sans_texte.pdf"
+
+    liste = client.get("/api/documents").json()["documents"]
+    assert len(liste) == 5 and all(d["relu"] is False for d in liste)
+
+    doc = client.get("/api/documents/doc-0003").json()
+    assert doc["format"] == "DOCX" and doc["relu"] is False
+    assert doc["texte"].startswith("COMPTE RENDU D'ENTRETIEN FICTIF")
+    assert doc["propositions"]
+
+    # Retrait d'une proposition et ajout d'un passage libre, avec confirmation de relecture.
+    entites = [dict(e) for e in doc["propositions"][1:]]
+    debut, fin = _span(doc["texte"], "COMPTE RENDU")
+    assert not any(debut < e["fin"] and e["debut"] < fin for e in entites)
+    entites.append({"type": "AUTRE", "debut": debut, "fin": fin})
+    reponse = client.put(
+        f"/api/documents/{doc['id']}",
+        json={"entites": entites, "relu": True},
+    )
+    assert reponse.status_code == 200
+    enregistre = reponse.json()
+    assert enregistre["relu"] is True
+    assert {"type": "AUTRE", "debut": debut, "fin": fin} in enregistre["entites"]
+    assert all(e != doc["propositions"][0] for e in enregistre["entites"])
+    assert enregistre["entites"] == sorted(enregistre["entites"], key=lambda e: (e["debut"], e["fin"], e["type"]))
+
+    # Contrôles de validité côté serveur.
+    chevauchement = [
+        {"type": "PERSONNE", "debut": 0, "fin": 10},
+        {"type": "EMAIL", "debut": 5, "fin": 15},
+    ]
+    assert client.put("/api/documents/doc-0003", json={"entites": chevauchement, "relu": True}).status_code == 400
+    assert client.put("/api/documents/doc-0003", json={"entites": [{"type": "PERSONNE", "debut": 0, "fin": 99999}], "relu": True}).status_code == 400
+    assert client.put("/api/documents/doc-0003", json={"entites": [{"type": "VALEUR_SECRETE", "debut": 0, "fin": 5}], "relu": True}).status_code == 400
+    assert client.put("/api/documents/doc-0003", json={"entites": [], "relu": "oui"}).status_code == 400
+    assert client.get("/api/documents/doc-9999").status_code == 404
+    assert client.put("/api/documents/doc-9999", json={"entites": [], "relu": True}).status_code == 404
+
+    # Un document relu, quatre restants : l'export strict et le rapport strict refusent.
+    etat = client.get("/api/etat").json()
+    assert etat["relus"] == 1 and etat["restants"] == 4
+    with pytest.raises(ExportIncomplet):
+        exporter_jsonl(espace)
+    with pytest.raises(ExportIncomplet):
+        construire_statistiques(espace)
+    partiel = exporter_jsonl(espace, partiel=True)
+    assert partiel["documents"] == 1 and partiel["partiel"] is True
+    lignes = [json.loads(l) for l in Path(partiel["sortie"]).read_text(encoding="utf-8").splitlines() if l.strip()]
+    assert len(lignes) == 1 and lignes[0]["id"] == "doc-0003"
+    assert set(lignes[0]) == {"id", "texte", "format", "entites"}
+    stats_partiel = construire_statistiques(espace, partiel=True)
+    assert stats_partiel["partiel"] is True and stats_partiel["documents"]["non_relus"] == 4
+
+    # Relecture de tous les documents, puis export complet.
+    for meta in lire_manifeste(espace)["documents"]:
+        doc_id = meta["id"]
+        if doc_id == "doc-0003":
+            continue
+        d = charger_document(espace, doc_id)
+        enregistrer_annotation(espace, doc_id, d["propositions"], True)
+    export = exporter_jsonl(espace)
+    assert export["documents"] == 5 and export["partiel"] is False
+    lignes = [json.loads(l) for l in Path(export["sortie"]).read_text(encoding="utf-8").splitlines() if l.strip()]
+    assert [l["id"] for l in lignes] == ["doc-0001", "doc-0002", "doc-0003", "doc-0004", "doc-0005"]
+    assert all(set(l) == {"id", "texte", "format", "entites"} for l in lignes)
+    assert {l["format"] for l in lignes} == {"TXT", "DOCX", "PDF", "EML"}
+
+    # Le rapport sur les exemples reste agrégé et signale le PDF scanné exclu.
+    rapport = generer_rapport(espace)
+    stats = rapport["statistiques"]
+    assert stats["documents"]["scannes_exclus"] == 1
+    assert stats["documents"]["annotes"] == 5
+    assert set(stats["documents"]["formats"]) == {"DOCX", "EML", "PDF", "TXT"}
+    assert stats["taux_fuite"]["documents"] == 5
+    assert 0.0 <= stats["taux_fuite"]["ic95_pourcent"][0] <= stats["taux_fuite"]["ic95_pourcent"][1] <= 100.0
+    html_rapport = Path(rapport["html"]).read_text(encoding="utf-8")
+    json_rapport = Path(rapport["json"]).read_text(encoding="utf-8")
+    for interdit in ("Camille", "Durand", "Noah", "Petit", "exemple.test", "note_rh.txt", "doc-0001"):
+        assert interdit not in html_rapport
+        assert interdit not in json_rapport
+
+
+def test_rapport_sans_valeur_reelle_et_banc_accepte_jsonl(tmp_path, capsys):
+    source = _source_mini(tmp_path)
+    espace = tmp_path / "espace"
+    code = cli.main(["importer", "--source", str(source), "--espace", str(espace)])
+    assert code == 0
+    capsys.readouterr()
+
+    docs = {d["source"]: d for d in lire_manifeste(espace)["documents"]}
+    a = charger_document(espace, docs["a.txt"]["id"])
+    entites_a = [
+        {"type": "MATRICULE", "debut": _span(a["texte"], "REF-7741")[0], "fin": _span(a["texte"], "REF-7741")[1]},
+        {"type": "PERSONNE", "debut": _span(a["texte"], "Marie Dupont")[0], "fin": _span(a["texte"], "Marie Dupont")[1]},
+        {"type": "EMAIL", "debut": _span(a["texte"], "marie.dupont@example.test")[0], "fin": _span(a["texte"], "marie.dupont@example.test")[1]},
+    ]
+    enregistrer_annotation(espace, docs["a.txt"]["id"], entites_a, True)
+    b = charger_document(espace, docs["b.eml"]["id"])
+    entites_b = [{"type": "TELEPHONE", "debut": _span(b["texte"], "06 12 34 56 78")[0], "fin": _span(b["texte"], "06 12 34 56 78")[1]}]
+    enregistrer_annotation(espace, docs["b.eml"]["id"], entites_b, True)
+
+    # Export CLI et rapport CLI.
+    assert cli.main(["exporter", "--espace", str(espace)]) == 0
+    sortie_export = capsys.readouterr().out
+    jsonl = espace / "donnees" / "export" / "annotes.jsonl"
+    assert str(jsonl) in sortie_export and "2" in sortie_export
+    assert cli.main(["rapport", "--espace", str(espace)]) == 0
+    sortie_rapport = capsys.readouterr().out
+    assert "Aucune valeur réelle" in sortie_rapport
+
+    html_path = espace / "rapports" / "rapport-fuitometre.html"
+    json_path = espace / "rapports" / "rapport-fuitometre.json"
+    html = html_path.read_text(encoding="utf-8")
+    agregats = json.loads(json_path.read_text(encoding="utf-8"))
+    assert "intervalle de confiance" in html.lower()
+    assert "Résultats par type de donnée" in html
+    assert "Résultats par format de fichier" in html
+    assert "Limites" in html
+    assert "Wilson" in html and "95 %" in html
+
+    k, n = agregats["taux_fuite"]["documents_avec_fuite"], agregats["taux_fuite"]["documents"]
+    assert (k, n) == (1, 2)
+    attendu = banc.wilson(k, n)
+    assert agregats["taux_fuite"]["taux_pourcent"] == 50.0
+    assert agregats["taux_fuite"]["ic95_pourcent"] == [round(attendu[0], 2), round(attendu[1], 2)]
+    assert {t["type"] for t in agregats["par_type"]} == {"MATRICULE", "PERSONNE", "EMAIL", "TELEPHONE"}
+    par_type = {t["type"]: t for t in agregats["par_type"]}
+    assert par_type["MATRICULE"]["non_masquees"] == 1 and par_type["MATRICULE"]["taux_fuite_pourcent"] == 100.0
+    assert par_type["EMAIL"]["non_masquees"] == 0 and par_type["TELEPHONE"]["non_masquees"] == 0
+    par_format = {f["format"]: f for f in agregats["par_format"]}
+    assert par_format["TXT"]["avec_fuite"] == 1 and par_format["EML"]["avec_fuite"] == 0
+    assert par_format["EML"]["ic95_pourcent"][0] == 0.0
+
+    # Aucune valeur réelle, aucun nom de fichier, aucun identifiant de document dans le rapport.
+    interdits = [
+        "REF-7741", "Marie", "Dupont", "marie.dupont@example.test", "06 12 34 56 78",
+        "service@example.test", "rh@example.test", "a.txt", "b.eml", "doc-0001", "doc-0002",
+    ]
+    for interdit in interdits:
+        assert interdit not in html, interdit
+        assert interdit not in json_path.read_text(encoding="utf-8"), interdit
+
+    lignes = [json.loads(l) for l in jsonl.read_text(encoding="utf-8").splitlines() if l.strip()]
+    assert len(lignes) == 2 and all(set(l) == {"id", "texte", "format", "entites"} for l in lignes)
+
+    # Le JSONL produit est accepté tel quel par le banc existant, dont le rapport réel reste sans valeurs.
+    html_banc = tmp_path / "banc.html"
+    resultat = subprocess.run(
+        [sys.executable, "-m", "sas.banc", "--docs", str(jsonl), "--sortie", str(html_banc)],
+        cwd=RACINE,
+        capture_output=True,
+        text=True,
+        timeout=180,
+        check=False,
+    )
+    assert resultat.returncode == 0, resultat.stderr
+    rapport_banc = html_banc.read_text(encoding="utf-8")
+    assert "Limites" in rapport_banc
+    assert "Par format de document" in rapport_banc
+    assert "Intervalle de confiance" in rapport_banc
+    for interdit in ("REF-7741", "Marie", "Dupont", "marie.dupont@example.test", "06 12 34 56 78", "doc-0001"):
+        assert interdit not in rapport_banc
+
+
+def test_purge_supprime_documents_annotations_et_exports(tmp_path, capsys):
+    source = _source_mini(tmp_path)
+    espace = tmp_path / "espace"
+    cli.main(["importer", "--source", str(source), "--espace", str(espace)])
+    capsys.readouterr()
+    for meta in lire_manifeste(espace)["documents"]:
+        d = charger_document(espace, meta["id"])
+        enregistrer_annotation(espace, meta["id"], d["propositions"], True)
+    exporter_jsonl(espace)
+    generer_rapport(espace)
+    assert (espace / "donnees" / "documents").is_dir()
+    assert (espace / "donnees" / "annotations").is_dir()
+    assert (espace / "donnees" / "export" / "annotes.jsonl").is_file()
+    assert (espace / "rapports" / "rapport-fuitometre.html").is_file()
+
+    with pytest.raises(PurgeNonConfirmee):
+        purger_espace(espace, confirme=False)
+    assert (espace / "donnees").exists()
+
+    # Sans --oui et sans terminal interactif : refus, aucune suppression.
+    assert cli.main(["purger", "--espace", str(espace)]) == 2
+    assert (espace / "donnees" / "documents").exists()
+    capsys.readouterr()
+
+    assert cli.main(["purger", "--espace", str(espace), "--oui"]) == 0
+    sortie = capsys.readouterr().out
+    assert "Purge terminée" in sortie and "Rapports agrégés conservés" in sortie
+    assert not (espace / "donnees").exists()
+    assert not (espace / "donnees" / "documents").exists()
+    assert not (espace / "donnees" / "annotations").exists()
+    assert not (espace / "donnees" / "export" / "annotes.jsonl").exists()
+    assert (espace / "rapports" / "rapport-fuitometre.html").is_file()
+    assert (espace / "rapports" / "rapport-fuitometre.json").is_file()
+    with pytest.raises(EspaceVide):
+        resume_annotations(espace)
+
+    # --tout supprime aussi les rapports et le dossier devenu vide.
+    assert cli.main(["purger", "--espace", str(espace), "--oui", "--tout"]) == 0
+    assert not (espace / "rapports").exists()
+    assert not espace.exists()
+
+
+def test_aide_cli_et_absence_de_dependance_reseau():
+    resultat = subprocess.run(
+        [sys.executable, "-m", "fuitometre", "--help"],
+        cwd=RACINE,
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+    assert resultat.returncode == 0, resultat.stderr
+    for commande in ("importer", "annoter", "exporter", "rapport", "purger", "demo"):
+        assert commande in resultat.stdout
+    aide = " ".join(resultat.stdout.split())
+    assert "Aucun appel réseau" in aide
+    assert "Fuitomètre" in aide
+
+    for fichier in (RACINE / "fuitometre").glob("*.py"):
+        source = fichier.read_text(encoding="utf-8")
+        for interdit in ("import httpx", "import requests", "urllib.request", "socket.create_connection"):
+            assert interdit not in source, (fichier.name, interdit)
+
+
+def test_alias_sas_mesure_reste_compatible():
+    from sas.mesure.espace import charger_document as ancien_charger
+    from sas.mesure.rapport import generer_rapport as ancien_rapport
+
+    import sas.mesure
+    from fuitometre.espace import charger_document
+    from fuitometre.rapport import generer_rapport
+
+    assert sas.mesure.importer_dossier is importer_dossier
+    assert ancien_charger is charger_document
+    assert ancien_rapport is generer_rapport
+
+
+def test_demo_fictive_en_une_commande(tmp_path, capsys):
+    espace = tmp_path / "demo"
+    code = cli.main(["demo", "--espace", str(espace)])
+    sortie = capsys.readouterr().out
+    assert code == 0
+    assert "Démo fictive Fuitomètre terminée" in sortie
+    assert "PDF scanné signalé et exclu : 1" in sortie
+
+    html_path = espace / "rapports" / "rapport-fuitometre.html"
+    json_path = espace / "rapports" / "rapport-fuitometre.json"
+    jsonl_path = espace / "donnees" / "export" / "annotes.jsonl"
+    assert html_path.is_file() and json_path.is_file() and jsonl_path.is_file()
+
+    stats = json.loads(json_path.read_text(encoding="utf-8"))
+    assert stats["produit"] == "Fuitomètre"
+    assert stats["taux_fuite"]["documents"] == 5
+    assert stats["taux_fuite"]["documents_avec_fuite"] >= 1
+    assert stats["documents"]["scannes_exclus"] == 1
+
+    html = html_path.read_text(encoding="utf-8")
+    assert "FUITOMÈTRE" in html and "Rapport du Fuitomètre" in html
+    assert "La fuite ne se suppose pas, elle se mesure." in html
+    assert "Exemple fictif." in html
+    assert stats["fictif"] is True
+    for interdit in ("Camille", "Durand", "Noah", "Petit", "REF-7741", "exemple.test", "doc-0001"):
+        assert interdit not in html
+        assert interdit not in json_path.read_text(encoding="utf-8")
+
+
+def test_site_vitrine_statique_sans_ressource_distante():
+    from html.parser import HTMLParser
+
+    from pypdf import PdfReader
+
+    site = RACINE / "site"
+    html = (site / "index.html").read_text(encoding="utf-8")
+    assert "fuitometre.optidata-services.com" in html
+    assert "La fuite ne se suppose pas" in html
+    assert "Exemple fictif" in html
+    assert "powered by ai" not in html.lower()
+    assert "ai-powered" not in html.lower()
+    assert "intelligence artificielle" not in html.lower()
+
+    class Analyse(HTMLParser):
+        def __init__(self):
+            super().__init__()
+            self.refs = []
+            self.ids = set()
+            self.inline = []
+
+        def handle_starttag(self, tag, attrs):
+            attributs = dict(attrs)
+            if "id" in attributs:
+                self.ids.add(attributs["id"])
+            if tag in ("a", "link") and "href" in attributs:
+                self.refs.append(attributs["href"])
+            if tag in ("script", "img") and "src" in attributs:
+                self.refs.append(attributs["src"])
+            if "style" in attributs:
+                self.inline.append(tag)
+            if tag == "script" and "src" not in attributs:
+                self.inline.append("script")
+
+    analyse = Analyse()
+    analyse.feed(html)
+    assert not analyse.inline, "Le site ne doit contenir ni style ni script en ligne."
+    for reference in analyse.refs:
+        if reference.startswith(("http://", "https://", "mailto:", "#")):
+            continue
+        assert (site / reference.lstrip("/")).is_file(), reference
+    for ancre in re.findall(r'href="#([^"]+)"', html):
+        assert ancre in analyse.ids, ancre
+    for numero in (1, 2, 3):
+        assert f'id="onglet-{numero}"' in html and f'id="panneau-{numero}"' in html
+    assert "http://" not in html.replace("http://127.0.0.1:8765/", "").replace("http://www.w3.org", "")
+    assert "https://" not in (site / "assets" / "styles.css").read_text(encoding="utf-8")
+    assert "https://" not in (site / "assets" / "app.js").read_text(encoding="utf-8")
+
+    for chemin in (
+        site / "assets" / "og-image.png",
+        site / "assets" / "guide-annotateur.pdf",
+        site / "assets" / "rapport-demo-fictif.html",
+        site / "assets" / "favicon.svg",
+        site / "assets" / "logo-fuitometre.svg",
+        site / "Dockerfile",
+        site / "nginx.conf",
+        RACINE / "deploy" / "nginx-fuitometre.conf",
+    ):
+        assert chemin.is_file(), chemin
+
+    image = (site / "assets" / "og-image.png").read_bytes()
+    assert image[:8] == b"\x89PNG\r\n\x1a\n"
+    assert int.from_bytes(image[16:20], "big") == 1200
+    assert int.from_bytes(image[20:24], "big") == 630
+    assert len(PdfReader(str(site / "assets" / "guide-annotateur.pdf")).pages) == 1
+
+    rapport = (site / "assets" / "rapport-demo-fictif.html").read_text(encoding="utf-8")
+    assert "Exemple fictif." in rapport
+    compose = (RACINE / "compose.yaml").read_text(encoding="utf-8")
+    assert "127.0.0.1:8210:80" in compose
+    deploiement = (RACINE / "DEPLOIEMENT.md").read_text(encoding="utf-8")
+    assert "fuitometre.optidata-services.com" in deploiement
+    assert "91.134.136.207" in deploiement

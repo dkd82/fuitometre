@@ -1,0 +1,10 @@
+NOTE INTERNE FICTIVE
+
+La salariée fictive Camille Durand (matricule MAT-00412) prépare son entretien.
+Référence interne fictive : REF-7741.
+Courriel : camille.durand@exemple.test ; téléphone : 06 12 34 56 78.
+Adresse : 12 rue des Exemples, 44000 Nantes.
+Le dossier est suivi par le Projet Mistigri pour le client Verlaine Mécanique.
+
+Cordialement,
+Noah Petit

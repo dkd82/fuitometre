@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fuitomètre : la fuite ne se suppose pas, elle se mesure.</title>
+  <meta name="description" content="Fuitomètre mesure localement les fuites résiduelles de votre pseudonymisation : taux de fuite, intervalle de confiance, rapport DSI/DPO sans valeur réelle. Vos documents restent sur votre machine.">
+  <meta name="theme-color" content="#12302d">
+  <link rel="canonical" href="https://fuitometre.optidata-services.com/">
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/styles.css">
+  <script src="/assets/app.js" defer></script>
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="fr_FR">
+  <meta property="og:site_name" content="Fuitomètre">
+  <meta property="og:title" content="Fuitomètre : la fuite ne se suppose pas, elle se mesure.">
+  <meta property="og:description" content="Mesurez ce que votre pseudonymisation laisse encore passer. Local par conception, preuve chiffrée, rapport DSI/DPO sans valeur réelle.">
+  <meta property="og:url" content="https://fuitometre.optidata-services.com/">
+  <meta property="og:image" content="https://fuitometre.optidata-services.com/assets/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Fuitomètre : la fuite ne se suppose pas, elle se mesure.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Fuitomètre : la fuite ne se suppose pas, elle se mesure.">
+  <meta name="twitter:description" content="Mesurez ce que votre pseudonymisation laisse encore passer. Local par conception, preuve chiffrée, rapport DSI/DPO sans valeur réelle.">
+  <meta name="twitter:image" content="https://fuitometre.optidata-services.com/assets/og-image.png">
+</head>
+<body>
+<a class="sursaut" href="#contenu">Aller au contenu</a>
+
+<header class="site-entete" id="haut">
+  <div class="conteneur barre">
+    <a class="marque" href="#haut" aria-label="Fuitomètre, accueil">
+      <img src="/assets/favicon.svg" alt="" width="40" height="40">
+      <span class="marque-texte">Fuitomètre</span>
+    </a>
+    <nav class="navigation" id="navigation" aria-label="Navigation principale">
+      <a href="#probleme">Le problème</a>
+      <a href="#methode">La méthode</a>
+      <a href="#demo">Démo</a>
+      <a href="#preuve">La preuve</a>
+      <a href="#comparaison">Comparaison</a>
+      <a href="#souverainete">Souveraineté</a>
+      <a href="#faq">FAQ</a>
+    </nav>
+    <a class="bouton bouton-petit bouton-entete" href="#contact">Diagnostic pilote</a>
+    <button class="bouton-menu" type="button" aria-expanded="false" aria-controls="navigation" aria-label="Ouvrir le menu">
+      <span></span><span></span><span></span>
+    </button>
+  </div>
+</header>
+
+<main id="contenu">
+
+  <section class="hero" aria-labelledby="titre-hero">
+    <div class="conteneur hero-grille">
+      <div class="hero-texte">
+        <p class="surtitre">Mesure locale des fuites de pseudonymisation</p>
+        <h1 id="titre-hero">La fuite ne se suppose pas, <em>elle se mesure.</em></h1>
+        <p class="chapeau">Fuitomètre chiffre ce que votre pseudonymisation laisse encore passer. Vos documents restent sur votre machine ; le rapport pour la DSI et le DPO ne contient aucune valeur réelle.</p>
+        <div class="hero-actions">
+          <a class="bouton bouton-accent" href="#contact">Demander un diagnostic pilote</a>
+          <a class="bouton bouton-fantome" href="/assets/rapport-demo-fictif.html" target="_blank" rel="noopener">Voir un rapport type <span class="externe" aria-hidden="true">↗</span></a>
+        </div>
+        <p class="hero-mention">Le rapport type est un exemple fictif, clairement identifié comme tel.</p>
+        <ul class="hero-preuves" aria-label="Les engagements Fuitomètre">
+          <li><strong>0</strong> document envoyé</li>
+          <li><strong>IC 95 %</strong> de Wilson</li>
+          <li><strong>0</strong> valeur réelle dans le rapport</li>
+          <li><strong>1</strong> commande pour purger</li>
+        </ul>
+      </div>
+
+      <aside class="apercu" aria-label="Aperçu du rapport du Fuitomètre, exemple fictif">
+        <span class="ruban-fictif">Exemple fictif</span>
+        <div class="apercu-entete">
+          <img src="/assets/favicon.svg" alt="" width="36" height="36">
+          <div>
+            <strong>Rapport du Fuitomètre</strong>
+            <span>DSI et DPO, 30 décembre 2026</span>
+          </div>
+          <span class="etiquette-agrege">Agrégé</span>
+        </div>
+        <div class="apercu-score">
+          <div class="jauge jauge-20" role="img" aria-label="Taux de fuite : 20 pour cent">
+            <strong>20<span>%</span></strong>
+          </div>
+          <div class="apercu-score-texte">
+            <span class="petite-etiquette">Taux de fuite</span>
+            <strong>1 document sur 5</strong>
+            <p>IC 95 % : de 3,6 % à 62,5 %</p>
+            <span class="methode-puce">Wilson, seuil 95 %</span>
+          </div>
+        </div>
+        <ul class="apercu-lignes">
+          <li><span>Données non masquées</span><strong>1 / 34</strong></li>
+          <li><span>PDF scanné signalé et exclu</span><strong>1</strong></li>
+          <li><span>Valeurs réelles dans le rapport</span><strong>0</strong></li>
+        </ul>
+        <div class="apercu-pied">
+          <span class="point-ambre"></span>
+          <span>La fuite ne se suppose pas, elle se mesure.</span>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <section class="bande-confiance" aria-label="Les piliers de Fuitomètre">
+    <div class="conteneur bande-confiance-grille">
+      <div class="pilier">
+        <span class="pilier-icone" aria-hidden="true">01</span>
+        <div><strong>Local par conception</strong><span>Aucun document ne quitte votre machine.</span></div>
+      </div>
+      <div class="pilier">
+        <span class="pilier-icone" aria-hidden="true">02</span>
+        <div><strong>Preuve chiffrée</strong><span>Taux, intervalle de confiance, limites.</span></div>
+      </div>
+      <div class="pilier">
+        <span class="pilier-icone" aria-hidden="true">03</span>
+        <div><strong>Relecture humaine</strong><span>Le texte entier est relu avant les propositions.</span></div>
+      </div>
+      <div class="pilier">
+        <span class="pilier-icone" aria-hidden="true">04</span>
+        <div><strong>Rapport sans valeur réelle</strong><span>Un document que la DSI et le DPO peuvent partager.</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="probleme" aria-labelledby="titre-probleme">
+    <div class="conteneur">
+      <div class="entete-section">
+        <p class="surtitre sombre">L'angle mort</p>
+        <h2 id="titre-probleme">Sans mesure, la fuite reste une hypothèse.</h2>
+        <p>Vous avez déployé un masquage, un pseudonymiseur ou une passerelle. La vraie question n'est pas « est-ce prévu ? », mais : <strong>combien de documents laissent encore passer une donnée ?</strong></p>
+      </div>
+      <div class="grille-trois">
+        <article class="carte-probleme">
+          <span class="numero-carte">01</span>
+          <h3>Masquer n'est pas prouver</h3>
+          <p>Un détecteur peut manquer un nom, une référence interne ou une adresse coupée sur deux lignes. Sans mesure, ces oublis restent invisibles.</p>
+        </article>
+        <article class="carte-probleme">
+          <span class="numero-carte">02</span>
+          <h3>Les propositions ne sont pas la vérité</h3>
+          <p>Un annotateur qui ne relit que les passages surlignés ne peut pas voir ce que l'outil a oublié. La relecture doit porter sur tout le texte.</p>
+        </article>
+        <article class="carte-probleme">
+          <span class="numero-carte">03</span>
+          <h3>Le DPO attend des chiffres</h3>
+          <p>« Le masquage fonctionne » n'est pas une preuve. Un taux, son intervalle de confiance et ses limites permettent une décision documentée.</p>
+        </article>
+      </div>
+      <p class="citation-cadre">Un taux sans intervalle de confiance ni limites relève de l'opinion, pas de la mesure.</p>
+    </div>
+  </section>
+
+  <section class="section section-methode" id="methode" aria-labelledby="titre-methode">
+    <div class="conteneur">
+      <div class="entete-section">
+        <p class="surtitre sombre">La méthode</p>
+        <h2 id="titre-methode">Quatre étapes, aucune donnée ne sort de la machine.</h2>
+        <p>Le parcours complet tient dans une CLI locale et une page servie uniquement sur <code>127.0.0.1</code>.</p>
+      </div>
+      <ol class="grille-methode">
+        <li class="etape-methode">
+          <span class="etape-numero">1</span>
+          <h3>Importer</h3>
+          <p>TXT, DOCX, PDF avec texte et EML depuis un dossier local. Les PDF probablement scannés sont signalés pour OCR, jamais ignorés en silence.</p>
+          <span class="etape-detail">Sous-dossiers inclus, erreurs listées</span>
+        </li>
+        <li class="etape-methode">
+          <span class="etape-numero">2</span>
+          <h3>Relire</h3>
+          <p>La page affiche d'abord tout le texte brut, sans surlignage. Vous corrigez ensuite les propositions du Sas : retirer, requalifier, ajouter un oubli.</p>
+          <span class="etape-detail">Confirmation de relecture intégrale obligatoire</span>
+        </li>
+        <li class="etape-methode">
+          <span class="etape-numero">3</span>
+          <h3>Mesurer</h3>
+          <p>Le Sas est rejoué sur les documents annotés. Chaque donnée non entièrement masquée est comptée, par type et par format, avec son intervalle de confiance.</p>
+          <span class="etape-detail">Wilson 95 %, aucune approximation silencieuse</span>
+        </li>
+        <li class="etape-methode">
+          <span class="etape-numero">4</span>
+          <h3>Prouver et purger</h3>
+          <p>Vous obtenez un rapport HTML et JSON agrégé, sans aucune valeur réelle, et un JSONL accepté par le banc existant. Une commande supprime les données de travail.</p>
+          <span class="etape-detail">Rapports conservés, documents et annotations supprimés</span>
+        </li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="section" id="demo" aria-labelledby="titre-demo">
+    <div class="conteneur">
+      <div class="entete-section">
+        <p class="surtitre sombre">Démo fictive</p>
+        <h2 id="titre-demo">Suivez le parcours sur un document fictif.</h2>
+        <p>Un document strictement fictif. Aucun envoi, aucun compte, aucune donnée réelle. C'est le même parcours que dans l'outil.</p>
+      </div>
+
+      <div class="demo-cadre">
+        <div class="demo-onglets" role="tablist" aria-label="Étapes de la démo">
+          <button class="onglet actif" id="onglet-1" role="tab" aria-selected="true" aria-controls="panneau-1" tabindex="0" type="button">1. Texte brut</button>
+          <button class="onglet" id="onglet-2" role="tab" aria-selected="false" aria-controls="panneau-2" tabindex="-1" type="button">2. Propositions du Sas</button>
+          <button class="onglet" id="onglet-3" role="tab" aria-selected="false" aria-controls="panneau-3" tabindex="-1" type="button">3. Rapport DSI/DPO</button>
+        </div>
+
+        <div class="demo-fenetre">
+          <div class="demo-barre">
+            <span class="demo-points" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span id="demo-fichier">note_rh.txt, document fictif</span>
+            <span class="ruban-fictif ruban-dans-fenetre">Exemple fictif</span>
+          </div>
+
+          <div class="demo-panneau" id="panneau-1" role="tabpanel" aria-labelledby="onglet-1" tabindex="0">
+            <div class="demo-texte-bloc">
+              <p class="demo-consigne"><strong>Étape 1 :</strong> tout le texte est affiché sans surlignage. L'annotateur le relit ligne par ligne.</p>
+              <pre class="demo-texte">NOTE INTERNE FICTIVE
+
+La salariée fictive Camille Durand (matricule MAT-00412) prépare son entretien.
+Référence interne fictive : REF-7741.
+Courriel : camille.durand@exemple.test ; téléphone : 06 12 34 56 78.
+Adresse : 12 rue des Exemples, 44000 Nantes.
+Le dossier est suivi par le Projet Mistigri pour le client Verlaine Mécanique.
+
+Cordialement,
+Noah Petit</pre>
+              <p class="demo-case"><span class="case-coche" aria-hidden="true">✓</span> J'ai relu tout le texte, y compris les passages sans surlignage.</p>
+            </div>
+            <aside class="demo-note">
+              <span class="note-numero">01</span>
+              <h3>Pourquoi le texte brut d'abord ?</h3>
+              <p>Parce qu'un passage non surligné peut contenir une donnée. Si l'annotateur ne voit que les propositions, il ne peut pas repérer les oublis.</p>
+              <p class="demo-note-petite">Dans l'outil, le bouton vers les propositions reste bloqué tant que cette case n'est pas cochée.</p>
+            </aside>
+          </div>
+
+          <div class="demo-panneau" id="panneau-2" role="tabpanel" aria-labelledby="onglet-2" tabindex="0" hidden>
+            <div class="demo-texte-bloc">
+              <p class="demo-consigne"><strong>Étape 2 :</strong> le Sas propose des passages. L'annotateur retire, requalifie ou ajoute ce qui manque.</p>
+              <pre class="demo-texte">NOTE INTERNE FICTIVE
+
+La salariée fictive <mark class="m-prop">Camille Durand</mark> (matricule <mark class="m-prop">MAT-00412</mark>) prépare son entretien.
+Référence interne fictive : <mark class="m-ajout">REF-7741</mark>.
+Courriel : <mark class="m-prop">camille.durand@exemple.test</mark> ; téléphone : <mark class="m-prop">06 12 34 56 78</mark>.
+Adresse : <mark class="m-prop">12 rue des Exemples, 44000 Nantes</mark>.
+Le dossier est suivi par le <mark class="m-prop">Projet Mistigri</mark> pour le client <mark class="m-prop">Verlaine Mécanique</mark>.
+
+Cordialement,
+<mark class="m-prop">Noah Petit</mark></pre>
+              <div class="demo-legende">
+                <span><mark class="m-prop">Proposition du Sas</mark></span>
+                <span><mark class="m-ajout">Oubli ajouté à la relecture</mark></span>
+              </div>
+            </div>
+            <aside class="demo-note">
+              <span class="note-numero">02</span>
+              <h3>Le Sas a oublié REF-7741.</h3>
+              <p>La référence est ajoutée manuellement en type <code>MATRICULE</code>. Sans relecture intégrale, cette fuite serait passée inaperçue.</p>
+              <p class="demo-note-petite">Chaque modification décoche la confirmation : il faut relire et reconfirmer avant d'enregistrer.</p>
+            </aside>
+          </div>
+
+          <div class="demo-panneau" id="panneau-3" role="tabpanel" aria-labelledby="onglet-3" tabindex="0" hidden>
+            <div class="demo-texte-bloc">
+              <p class="demo-consigne"><strong>Étape 3 :</strong> le rapport agrégé est produit à partir des annotations relues. Aucune valeur réelle n'y figure.</p>
+              <div class="mini-rapport">
+                <div class="mini-rapport-principal">
+                  <span class="petite-etiquette">Taux de fuite</span>
+                  <strong>20 %</strong>
+                  <span>1 document sur 5, IC 95 % : de 3,6 % à 62,5 %</span>
+                </div>
+                <div class="mini-rapport-grille">
+                  <div><span>Documents fictifs analysés</span><strong>5</strong></div>
+                  <div><span>PDF scanné signalé</span><strong>1</strong></div>
+                  <div><span>Données non masquées</span><strong>1 / 34</strong></div>
+                  <div><span>Valeurs réelles dans le rapport</span><strong>0</strong></div>
+                </div>
+                <div class="mini-tableau">
+                  <div class="mini-ligne mini-entete"><span>Type</span><span>Présentes</span><span>Non masquées</span></div>
+                  <div class="mini-ligne"><span>Personne</span><span>16</span><span>0</span></div>
+                  <div class="mini-ligne"><span>Matricule</span><span>2</span><span class="valeur-fuite">1</span></div>
+                  <div class="mini-ligne"><span>Email</span><span>8</span><span>0</span></div>
+                </div>
+              </div>
+              <p class="demo-case demo-case-lien"><a href="/assets/rapport-demo-fictif.html" target="_blank" rel="noopener">Ouvrir le rapport d'exemple complet <span class="externe" aria-hidden="true">↗</span></a></p>
+            </div>
+            <aside class="demo-note">
+              <span class="note-numero">03</span>
+              <h3>Ce que le rapport mesure, et ce qu'il ne mesure pas.</h3>
+              <p>Le rapport dit aussi ce qu'il ne mesure pas : données indirectes, pièces jointes, PDF scannés, erreurs d'extraction. Un petit échantillon donne un intervalle large, et c'est écrit.</p>
+              <p class="demo-note-petite">Le JSONL contient les textes réels : il reste local et la purge le supprime.</p>
+            </aside>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section section-preuve" id="preuve" aria-labelledby="titre-preuve">
+    <div class="conteneur preuve-grille">
+      <div class="preuve-texte">
+        <p class="surtitre sombre">La preuve</p>
+        <h2 id="titre-preuve">Un rapport que la DSI et le DPO peuvent relire sans exposer une seule donnée.</h2>
+        <p>Le rapport du Fuitomètre est agrégé par construction. Il ne contient ni texte, ni nom de fichier, ni identifiant de document. Vous pouvez l'archiver et le partager.</p>
+        <ul class="liste-preuves">
+          <li><span class="puce-ok" aria-hidden="true">✓</span><span><strong>Taux de fuite</strong> avec intervalle de confiance de Wilson à 95 %.</span></li>
+          <li><span class="puce-ok" aria-hidden="true">✓</span><span><strong>Résultats par type de donnée</strong> et par format de fichier.</span></li>
+          <li><span class="puce-ok" aria-hidden="true">✓</span><span><strong>Indicateurs complémentaires</strong> : données non masquées, masquages inutiles, restaurations exactes, documents bloqués.</span></li>
+          <li><span class="puce-ok" aria-hidden="true">✓</span><span><strong>Limites explicites</strong> : échantillon, données indirectes, PDF scannés, erreurs d'extraction.</span></li>
+          <li><span class="puce-ok" aria-hidden="true">✓</span><span><strong>Traçabilité</strong> : export JSONL accepté par le banc existant et guide de l'annotateur fourni.</span></li>
+        </ul>
+        <div class="preuve-actions">
+          <a class="bouton" href="/assets/rapport-demo-fictif.html" target="_blank" rel="noopener">Voir le rapport d'exemple <span class="externe" aria-hidden="true">↗</span></a>
+          <a class="bouton bouton-secondaire" href="/assets/guide-annotateur.pdf" target="_blank" rel="noopener">Lire le guide annotateur (PDF)</a>
+        </div>
+      </div>
+      <div class="carte-rapport" aria-label="Extrait de rapport, exemple fictif">
+        <span class="ruban-fictif">Exemple fictif</span>
+        <div class="carte-rapport-entete">
+          <img src="/assets/favicon.svg" alt="" width="34" height="34">
+          <div><strong>FUITOMÈTRE</strong><span>Mesure des fuites résiduelles de la pseudonymisation</span></div>
+        </div>
+        <div class="carte-rapport-titre">
+          <span>Rapport du Fuitomètre</span>
+          <small>Destiné à la DSI et au DPO, 30 décembre 2026</small>
+        </div>
+        <div class="carte-rapport-resultat">
+          <strong>20,0 %</strong>
+          <span>des documents analysés conservent au moins un fragment de donnée annotée après masquage.</span>
+        </div>
+        <div class="carte-rapport-table">
+          <div class="ligne-table entete-table"><span>Format</span><span>Docs</span><span>Fuites</span><span>Taux</span></div>
+          <div class="ligne-table"><span>TXT</span><span>2</span><span>1</span><span>50,0 %</span></div>
+          <div class="ligne-table"><span>DOCX</span><span>1</span><span>0</span><span>0,0 %</span></div>
+          <div class="ligne-table"><span>EML</span><span>1</span><span>0</span><span>0,0 %</span></div>
+          <div class="ligne-table"><span>PDF</span><span>1</span><span>0</span><span>0,0 %</span></div>
+        </div>
+        <div class="carte-rapport-pied">
+          <span class="badge-agrege">Document agrégé</span>
+          <span>Aucune valeur réelle, aucun nom de fichier</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section section-comparaison" id="comparaison" aria-labelledby="titre-comparaison">
+    <div class="conteneur">
+      <div class="entete-section">
+        <p class="surtitre sombre">La différence</p>
+        <h2 id="titre-comparaison">Ce que Fuitomètre apporte en plus</h2>
+        <p>Fuitomètre ne remplace pas votre pseudonymiseur, votre DLP ni votre DPO. Il mesure ce qui reste après leur passage.</p>
+      </div>
+      <div class="tableau-enveloppe">
+        <table class="tableau-comparaison">
+          <caption class="sr-only">Comparaison des approches de maîtrise des fuites de données</caption>
+          <thead>
+            <tr>
+              <th scope="col">Critère</th>
+              <th scope="col">Outil de masquage</th>
+              <th scope="col">Audit manuel</th>
+              <th scope="col" class="col-fuite">Fuitomètre</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">Mesure le taux de fuite résiduel</th>
+              <td><span class="pastille non">Non</span></td>
+              <td><span class="pastille partiel">Partiel</span></td>
+              <td class="col-fuite"><span class="pastille oui">Oui</span></td>
+            </tr>
+            <tr>
+              <th scope="row">Intervalle de confiance et limites explicites</th>
+              <td><span class="pastille non">Non</span></td>
+              <td><span class="pastille non">Rarement</span></td>
+              <td class="col-fuite"><span class="pastille oui">Oui</span></td>
+            </tr>
+            <tr>
+              <th scope="row">Relecture intégrale guidée avant les propositions</th>
+              <td><span class="pastille non">Non</span></td>
+              <td><span class="pastille oui">Oui</span></td>
+              <td class="col-fuite"><span class="pastille oui">Oui</span></td>
+            </tr>
+            <tr>
+              <th scope="row">Documents conservés sur votre machine</th>
+              <td><span class="pastille partiel">Selon l'outil</span></td>
+              <td><span class="pastille oui">Oui</span></td>
+              <td class="col-fuite"><span class="pastille oui">Oui</span></td>
+            </tr>
+            <tr>
+              <th scope="row">Rapport partageable sans valeur réelle</th>
+              <td><span class="pastille non">Non</span></td>
+              <td><span class="pastille non">Non</span></td>
+              <td class="col-fuite"><span class="pastille oui">Oui</span></td>
+            </tr>
+            <tr>
+              <th scope="row">Purge des documents et annotations en une commande</th>
+              <td><span class="pastille non">Non</span></td>
+              <td><span class="pastille partiel">Manuelle</span></td>
+              <td class="col-fuite"><span class="pastille oui">Oui</span></td>
+            </tr>
+            <tr>
+              <th scope="row">Résultat reproductible et auditable</th>
+              <td><span class="pastille non">Non</span></td>
+              <td><span class="pastille partiel">Difficile</span></td>
+              <td class="col-fuite"><span class="pastille oui">Oui</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="note-tableau">Comparaison indicative des usages. Un outil de masquage protège, un audit manuel éclaire et Fuitomètre mesure ce qui reste visible. Ces approches se complètent.</p>
+    </div>
+  </section>
+
+  <section class="section section-souverainete" id="souverainete" aria-labelledby="titre-souverainete">
+    <div class="conteneur souverainete-grille">
+      <div>
+        <p class="surtitre clair">Souveraineté</p>
+        <h2 id="titre-souverainete">Vos documents ne quittent pas votre machine. <em>Jamais.</em></h2>
+        <p class="souverainete-chapeau">Fuitomètre s'installe et s'exécute localement. Aucun compte, aucun cloud, aucun envoi de document. La page d'annotation n'écoute que sur <code>127.0.0.1</code>.</p>
+        <ul class="liste-souverainete">
+          <li><strong>0 appel réseau</strong> de l'outil : import, annotation, mesure, rapport et purge restent locaux.</li>
+          <li><strong>Rapport agrégé par construction</strong> : ni texte, ni nom de fichier, ni identifiant de document.</li>
+          <li><strong>Purge explicite</strong> : les documents importés, annotations et exports sont supprimés ; seuls les rapports sans valeur réelle restent.</li>
+          <li><strong>Aucun modèle externe</strong>, aucun CDN, aucune police distante, aucune télémétrie.</li>
+        </ul>
+      </div>
+      <div class="terminal" aria-label="Exemple de parcours en ligne de commande">
+        <div class="terminal-barre">
+          <span class="demo-points" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span>terminal, machine du client</span>
+        </div>
+        <div class="terminal-corps">
+          <p><span class="prompt">$</span> python -m fuitometre importer <span class="option">--source</span> ./documents <span class="option">--espace</span> ./espace-fuitometre</p>
+          <p class="sortie">5 documents importés, 1 PDF scanné signalé</p>
+          <p><span class="prompt">$</span> python -m fuitometre annoter <span class="option">--espace</span> ./espace-fuitometre</p>
+          <p class="sortie">Page locale : http://127.0.0.1:8765/</p>
+          <p><span class="prompt">$</span> python -m fuitometre rapport <span class="option">--espace</span> ./espace-fuitometre</p>
+          <p class="sortie">Rapport : ./espace-fuitometre/rapports/rapport-fuitometre.html</p>
+          <p><span class="prompt">$</span> python -m fuitometre purger <span class="option">--espace</span> ./espace-fuitometre <span class="option">--oui</span></p>
+          <p class="sortie">5 documents, annotations et exports supprimés</p>
+          <p class="curseur" aria-hidden="true">▋</p>
+        </div>
+        <div class="terminal-pied">
+          <span>Le rapport reste.</span>
+          <strong>Le reste disparaît.</strong>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="cas-usage" aria-labelledby="titre-cas-usage">
+    <div class="conteneur">
+      <div class="entete-section">
+        <p class="surtitre sombre">Pour qui</p>
+        <h2 id="titre-cas-usage">Ce que chaque rôle peut faire du rapport.</h2>
+      </div>
+      <div class="grille-quatre">
+        <article class="carte-role">
+          <span class="role-etiquette">DPO, conformité</span>
+          <h3>Documenter le risque résiduel</h3>
+          <p>Un rapport agrégé, des limites explicites et une piste d'audit exploitable sans exposer les données des personnes concernées.</p>
+        </article>
+        <article class="carte-role">
+          <span class="role-etiquette">DSI, RSSI</span>
+          <h3>Vérifier ce qui est vraiment protégé</h3>
+          <p>Un taux de fuite par format et par type de donnée pour prioriser les corrections et objectiver les budgets.</p>
+        </article>
+        <article class="carte-role">
+          <span class="role-etiquette">Cabinets de conseil</span>
+          <h3>Apporter une mesure, pas une impression</h3>
+          <p>Un protocole reproductible, un guide annotateur et un export JSONL pour comparer les dispositifs.</p>
+        </article>
+        <article class="carte-role">
+          <span class="role-etiquette">Éditeurs, intégrateurs</span>
+          <h3>Prouver la valeur de leur masquage</h3>
+          <p>Une mesure indépendante du résiduel, réalisée chez le client, sans transmettre ses documents.</p>
+        </article>
+      </div>
+
+      <div class="livrables" aria-label="Les livrables">
+        <div class="livrable">
+          <span class="livrable-type">Rapport</span>
+          <h3>HTML + JSON agrégé</h3>
+          <p>Taux, intervalle de confiance, résultats par type et par format, limites.</p>
+        </div>
+        <div class="livrable">
+          <span class="livrable-type">Export</span>
+          <h3>JSONL pour le banc</h3>
+          <p>Une ligne par document annoté, positions en caractères, accepté par <code>python -m sas.banc --docs</code>.</p>
+        </div>
+        <div class="livrable">
+          <span class="livrable-type">Méthode</span>
+          <h3>Guide de l'annotateur</h3>
+          <p>Une page pour relire sans se laisser guider par les seules propositions du Sas. <a href="/assets/guide-annotateur.pdf" target="_blank" rel="noopener">Télécharger le PDF</a>.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section section-faq" id="faq" aria-labelledby="titre-faq">
+    <div class="conteneur faq-grille">
+      <div class="entete-section">
+        <p class="surtitre sombre">Questions fréquentes</p>
+        <h2 id="titre-faq">Ce que la DSI, le DPO et les équipes demandent.</h2>
+        <p>Pour toute autre question, écrivez à <a href="mailto:daouda.diop@optidata-services.com">daouda.diop@optidata-services.com</a>.</p>
+      </div>
+      <div class="faq-liste">
+        <details open>
+          <summary>Faut-il vous envoyer nos documents ?</summary>
+          <p>Non, jamais. C'est le principe même de Fuitomètre : l'outil est lancé sur votre machine, sur un dossier que vous choisissez. Aucun document n'est transmis à Optidata Services ni à un tiers. Ce site ne collecte d'ailleurs aucun document et ne dépose aucun cookie.</p>
+        </details>
+        <details>
+          <summary>Fuitomètre anonymise-t-il les documents ?</summary>
+          <p>Non. Fuitomètre mesure ce que votre pseudonymisation laisse encore passer. Il ne remplace pas votre outil de masquage : il vérifie son résultat et produit une preuve chiffrée. La pseudonymisation n'est pas une anonymisation ; le RGPD continue de s'appliquer.</p>
+        </details>
+        <details>
+          <summary>Quels formats de fichiers sont pris en charge ?</summary>
+          <p>TXT, DOCX, PDF contenant du texte et EML. Les PDF sans texte extractible sont signalés comme probablement scannés : il faut les passer à l'OCR puis les réimporter. Les fichiers vides, corrompus ou de format inconnu sont également signalés, jamais ignorés en silence.</p>
+        </details>
+        <details>
+          <summary>Combien de documents faut-il analyser ?</summary>
+          <p>Un échantillon suffit pour obtenir une première mesure, mais la précision dépend de sa taille : l'intervalle de confiance est large sur un petit échantillon et c'est écrit dans le rapport. Fuitomètre ne prétend pas que l'échantillon est représentatif de toute votre activité ; il documente cette limite.</p>
+        </details>
+        <details>
+          <summary>Le rapport contient-il des données réelles ?</summary>
+          <p>Non. Le rapport HTML et son JSON agrégé ne contiennent que des comptes et des taux : aucune valeur, aucun identifiant de document, aucun nom de fichier. L'export JSONL, lui, contient les textes et les annotations : il reste dans le dossier local et la commande de purge le supprime.</p>
+        </details>
+        <details>
+          <summary>Comment se déroule un diagnostic pilote ?</summary>
+          <p>Un échange de cadrage définit le périmètre et les types de données à marquer. Vos équipes lancent Fuitomètre sur un échantillon, chez vous. Vous relisez le rapport ensemble, puis les documents, annotations et exports sont supprimés par la commande de purge. Seuls les rapports agrégés sont conservés.</p>
+        </details>
+        <details>
+          <summary>Faut-il un accès Internet pour utiliser l'outil ?</summary>
+          <p>Non. Une fois installé, Fuitomètre fonctionne hors ligne : l'import, la page d'annotation, la mesure, le rapport et la purge sont entièrement locaux. La page d'annotation n'écoute que sur <code>127.0.0.1</code> et ne charge aucune ressource distante.</p>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <section class="section section-contact" id="contact" aria-labelledby="titre-contact">
+    <div class="conteneur">
+      <div class="panneau-contact">
+        <div class="panneau-contact-texte">
+          <p class="surtitre clair">Diagnostic pilote</p>
+          <h2 id="titre-contact">Un diagnostic pilote sur vos documents.</h2>
+          <p>Un échantillon de vos documents, un rapport relisible par la DSI et le DPO, aucune donnée qui sort de vos murs.</p>
+          <div class="contact-actions">
+            <a class="bouton bouton-accent" href="mailto:daouda.diop@optidata-services.com?subject=Diagnostic%20pilote%20Fuitom%C3%A8tre">Demander un diagnostic pilote</a>
+            <a class="bouton bouton-fantome" href="mailto:daouda.diop@optidata-services.com">daouda.diop@optidata-services.com</a>
+          </div>
+        </div>
+        <div class="panneau-contact-essai">
+          <span class="essai-etiquette">Essayer localement</span>
+          <p>Une commande suffit pour dérouler la démo fictive complète sur votre machine.</p>
+          <div class="commande-copie">
+            <code id="commande-demo">python -m fuitometre demo</code>
+            <button type="button" class="bouton-copier" data-copier="commande-demo">Copier</button>
+          </div>
+          <p class="essai-mention">Document fictif, aucun envoi, rapport d'exemple inclus</p>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="pied">
+  <div class="conteneur pied-grille">
+    <div class="pied-marque">
+      <a class="marque marque-pied" href="#haut" aria-label="Fuitomètre, retour en haut">
+        <img src="/assets/favicon.svg" alt="" width="40" height="40">
+        <span class="marque-texte">Fuitomètre</span>
+      </a>
+      <p>La fuite ne se suppose pas, elle se mesure.</p>
+      <p class="pied-note">Site sans cookie, sans traceur et sans ressource distante. Aucune donnée n'est collectée par ce site.</p>
+    </div>
+    <nav class="pied-nav" aria-label="Navigation de pied de page">
+      <div>
+        <strong>Explorer</strong>
+        <a href="#probleme">Le problème</a>
+        <a href="#methode">La méthode</a>
+        <a href="#demo">Démo fictive</a>
+        <a href="#preuve">La preuve</a>
+      </div>
+      <div>
+        <strong>Ressources</strong>
+        <a href="/assets/rapport-demo-fictif.html" target="_blank" rel="noopener">Rapport d'exemple</a>
+        <a href="/assets/guide-annotateur.pdf" target="_blank" rel="noopener">Guide annotateur</a>
+        <a href="#comparaison">Comparaison</a>
+        <a href="#faq">FAQ</a>
+      </div>
+      <div>
+        <strong>Contact</strong>
+        <a href="mailto:daouda.diop@optidata-services.com">daouda.diop@optidata-services.com</a>
+        <a href="https://optidata-services.com" rel="noopener">optidata-services.com</a>
+        <span>Fuitomètre par Optidata Services</span>
+      </div>
+    </nav>
+  </div>
+  <div class="conteneur pied-bas">
+    <span>© <span id="annee">2026</span> Optidata Services, Fuitomètre</span>
+    <span>Une mesure, pas une opinion.</span>
+  </div>
+</footer>
+</body>
+</html>

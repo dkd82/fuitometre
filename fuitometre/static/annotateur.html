@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Annotation des documents : Fuitomètre</title>
+<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/annotateur.css">
+<script src="/static/annotateur.js" defer></script>
+</head>
+<body>
+<header class="entete">
+  <div>
+    <div class="marque-produit">
+      <img class="logo-entete" src="/static/favicon.svg" alt="">
+      <div><p class="marque">Fuitomètre</p><p class="marque-sous">La fuite ne se suppose pas, elle se mesure.</p></div>
+    </div>
+    <h1>Annotation des documents</h1>
+    <p class="sous-titre">Vous constituez la référence : le Sas propose, vous relisez et corrigez.</p>
+  </div>
+  <div class="progres" aria-live="polite">
+    <span id="progres-texte">0 / 0 relus</span>
+    <progress id="progres-barre" max="1" value="0">0 %</progress>
+  </div>
+</header>
+
+<p class="bandeau-local"><strong>Tout reste sur cette machine.</strong> Fuitomètre ne charge aucune ressource distante et n'envoie rien sur le réseau.</p>
+
+<section id="alertes" class="alertes" aria-live="polite" hidden></section>
+
+<div class="disposition">
+  <aside class="panneau-liste" aria-label="Liste des documents">
+    <div class="titre-liste">
+      <h2>Documents</h2>
+      <span id="compteur-liste" class="compteur"></span>
+    </div>
+    <p class="aide">Commencez par les documents « à relire ». Un document n'est compté qu'après confirmation de la relecture complète.</p>
+    <ul id="liste-documents" class="liste"></ul>
+    <p id="liste-vide" class="vide" hidden>Aucun document importé.</p>
+  </aside>
+
+  <main class="panneau-doc">
+    <div id="accueil" class="accueil">
+      <h2>Prêt pour la relecture</h2>
+      <p>Choisissez un document dans la liste. Pour chacun, vous relirez d'abord <strong>tout le texte brut</strong>, sans surlignage, puis vous vérifierez les propositions du Sas.</p>
+      <p>Les passages oubliés par le Sas ne peuvent être repérés que si vous lisez aussi les lignes qui ne sont pas surlignées.</p>
+    </div>
+
+    <article id="document" hidden>
+      <div class="entete-doc">
+        <div>
+          <p id="doc-format" class="etiquette"></p>
+          <h2 id="doc-titre"></h2>
+          <p id="doc-source" class="source"></p>
+        </div>
+        <span id="doc-statut" class="statut"></span>
+      </div>
+
+      <ol class="etapes" aria-label="Étapes d'annotation">
+        <li id="indicateur-1"><span>1</span> Relire le texte brut</li>
+        <li id="indicateur-2"><span>2</span> Corriger les propositions</li>
+      </ol>
+
+      <section id="etape-lecture" aria-labelledby="titre-etape-lecture">
+        <h3 id="titre-etape-lecture" class="sr-only">Étape 1 : relire le texte brut</h3>
+        <p class="consigne"><strong>Lisez tout le texte, ligne par ligne.</strong> Aucun surlignage n'est affiché à cette étape : des données peuvent se trouver dans les passages que le Sas n'a pas proposés.</p>
+        <pre id="texte-brut" class="texte" tabindex="0" aria-label="Texte brut intégral du document"></pre>
+        <div class="actions">
+          <label class="confirmation"><input type="checkbox" id="lu-brut"> J'ai relu tout le texte, y compris les passages sans surlignage.</label>
+          <button type="button" id="vers-annotation" disabled>Continuer vers les propositions du Sas</button>
+        </div>
+      </section>
+
+      <section id="etape-annotation" aria-labelledby="titre-etape-annotation" hidden>
+        <h3 id="titre-etape-annotation" class="sr-only">Étape 2 : corriger les propositions</h3>
+        <p class="consigne"><strong>Corrigez les propositions du Sas.</strong> Cliquez sur un passage surligné pour le retirer ou changer son type. Sélectionnez un passage non surligné avec la souris pour l'ajouter. Les propositions ne sont pas exhaustives.</p>
+
+        <div class="outils" role="group" aria-label="Outils d'annotation">
+          <label for="type-ajout">Type pour un ajout</label>
+          <select id="type-ajout"></select>
+          <button type="button" id="ajouter" disabled>Ajouter la sélection</button>
+          <span class="separateur" aria-hidden="true"></span>
+          <button type="button" id="retirer" disabled>Retirer</button>
+          <label for="type-selection">Type du passage</label>
+          <select id="type-selection" disabled></select>
+          <button type="button" id="changer-type" disabled>Changer le type</button>
+        </div>
+        <p id="info-selection" class="info-selection" aria-live="polite">Sélectionnez un passage dans le texte avec la souris pour l'ajouter.</p>
+
+        <p class="legende"><mark class="passage">Proposition du Sas</mark> <mark class="passage ajout">Passage ajouté ou corrigé</mark> <mark class="passage choisi">Passage sélectionné</mark></p>
+
+        <pre id="zone-texte" class="texte" tabindex="0" aria-label="Texte intégral avec les passages proposés"></pre>
+
+        <div class="actions">
+          <label class="confirmation"><input type="checkbox" id="confirme"> Je confirme avoir relu tout le texte et vérifié chaque passage.</label>
+          <div class="boutons">
+            <button type="button" id="retour-lecture" class="secondaire">Revoir le texte brut</button>
+            <button type="button" id="enregistrer">Enregistrer et marquer relu</button>
+          </div>
+        </div>
+        <p id="message" class="message" role="status" aria-live="polite"></p>
+        <button type="button" id="suivant" class="secondaire" hidden>Passer au document suivant</button>
+      </section>
+    </article>
+  </main>
+</div>
+
+<footer class="pied">
+  <p>Fuitomètre. Les annotations sont enregistrées localement. L'export JSONL contient les textes réels : ne le transmettez pas. Le rapport DSI/DPO, lui, ne contient que des agrégats.</p>
+</footer>
+</body>
+</html>

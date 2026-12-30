@@ -1,0 +1,32 @@
+From: Camille Durand <camille.durand@exemple.test>
+To: Service RH <rh@exemple.test>
+Cc: Noah Petit <noah.petit@exemple.test>
+Subject: Dossier fictif de Camille Durand
+Date: Mon, 14 Dec 2026 09:30:00 +0100
+MIME-Version: 1.0
+Content-Type: multipart/alternative;
+ boundary="===============5237688860142026509=="
+
+--===============5237688860142026509==
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+
+Bonjour,
+
+Le dossier fictif de Camille Durand est pr=C3=AAt. Son num=C3=A9ro de t=C3=A9=
+l=C3=A9phone est le 06 12 34 56 78 et son adresse est 12 rue des Exemples, 44=
+000 Nantes.
+
+Bien cordialement,
+Camille Durand
+
+--===============5237688860142026509==
+Content-Type: text/html; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+MIME-Version: 1.0
+
+<html><body><p>Bonjour,</p><p>Le dossier fictif de Camille Durand est pr=C3=
+=AAt. T=C3=A9l=C3=A9phone : 06 12 34 56 78. Adresse : 12 rue des Exemples, 44=
+000 Nantes.</p><p>Bien cordialement,<br>Camille Durand</p></body></html>
+
+--===============5237688860142026509==--

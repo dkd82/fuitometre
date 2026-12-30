@@ -1,0 +1,12 @@
+__pycache__
+.pytest_cache
+.venv
+.env
+rapport-fuite.html
+
+espace-mesure/
+demo-fuitometre/
+espace-fuitometre/
+.ruff_cache/
+*.egg-info/
+.DS_Store
