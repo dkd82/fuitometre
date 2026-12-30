@@ -8,19 +8,68 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test:
+    name: test (${{ matrix.os }}, python ${{ matrix.python }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest]
+        python: ["3.11", "3.12", "3.13"]
+        include:
+          - os: windows-latest
+            python: "3.12"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pytest pytest-cov ruff reportlab
+      - name: Lint
+        run: ruff check fuitometre sas/mesure tests scripts
+      - name: Test
+        run: python -m pytest -q --cov=fuitometre --cov=sas --cov-report=term-missing
+
+  package:
+    name: package and smoke test
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - name: Install
+      - name: Build and check distribution
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt pytest ruff
-      - name: Lint
-        run: ruff check fuitometre sas/mesure tests scripts
-      - name: Test
-        run: python -m pytest -q
+          pip install build twine
+          python -m build
+          twine check dist/*
+      - name: Install the wheel in a clean environment and run the demo
+        run: |
+          python -m venv /tmp/smoke
+          /tmp/smoke/bin/pip install dist/*.whl
+          cd "$(mktemp -d)"
+          /tmp/smoke/bin/fuitometre demo --espace ./demo
+          /tmp/smoke/bin/fuitometre purger --espace ./demo --oui --tout
+
+  audit:
+    name: dependency audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Audit pinned dependencies
+        run: |
+          python -m pip install --upgrade pip pip-audit
+          pip-audit -r requirements.txt --no-deps --disable-pip
