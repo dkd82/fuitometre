@@ -23,6 +23,7 @@ from sas.banc import evalue, wilson
 from sas.detection import Detecteur
 
 from . import __version__
+from .connecteurs import Connecteur, creer_connecteur, evalue_connecteur
 from .espace import (
     _documents_annotes,
     _ecrire_texte,
@@ -76,6 +77,11 @@ def taille_echantillon(marge_points: float, proportion: float = 0.5) -> int:
     return int(-(-1.96 ** 2 * proportion * (1 - proportion) // (marge ** 2)))
 
 
+def est_sas(stats: dict) -> bool:
+    """Tell whether the report measures the Sas (reports from older versions have no connector field)."""
+    return (stats.get("connecteur") or {}).get("type", "sas") == "sas"
+
+
 _ACTIONS_TYPE = {
     "PERSONNE": "Compléter les dictionnaires de noms et de prénoms du pack, puis revoir les règles de détection des personnes.",
 }
@@ -98,10 +104,13 @@ def construire_recommandations(stats: dict) -> list[dict]:
         taux = t["taux_fuite_pourcent"] or 0.0
         priorite = "haute" if taux >= 20 else "moyenne" if taux >= 5 else "basse"
         nom = t["type"].lower().replace("_", " ")
-        action = _ACTIONS_TYPE.get(
-            t["type"],
-            "Ajouter ou corriger une règle de détection (motif ou dictionnaire du pack) pour ce type.",
-        )
+        if est_sas(stats):
+            action = _ACTIONS_TYPE.get(
+                t["type"],
+                "Ajouter ou corriger une règle de détection (motif ou dictionnaire du pack) pour ce type.",
+            )
+        else:
+            action = "Corriger la configuration ou les règles de l'outil de masquage pour ce type de donnée."
         recos.append({
             "priorite": priorite,
             "sujet": f"Type « {nom} » : {t['non_masquees']} sur {t['presentes']} occurrence(s) non masquée(s)",
@@ -151,6 +160,7 @@ def construire_statistiques(
     pack: str | None = None,
     partiel: bool = False,
     fictif: bool = False,
+    connecteur: str | Connecteur | None = None,
 ) -> dict:
     """Compute the report aggregates from the reviewed annotations.
 
@@ -159,6 +169,8 @@ def construire_statistiques(
         pack: Detection pack to replay, or ``None`` to reuse the one from the import.
         partiel: Accept a report limited to the documents already reviewed.
         fictif: Add the "Exemple fictif" mention to the produced report.
+        connecteur: Masking tool to measure: ``None`` or ``"sas"`` for the Sas, a
+            specification ``cmd:...`` or ``py:module:function``, or a ``Connecteur``.
 
     Returns:
         JSON-serializable dictionary containing the scope, the leak rate with
@@ -167,12 +179,20 @@ def construire_statistiques(
     """
     manifeste = lire_manifeste(espace)
     docs, restants = _documents_annotes(espace, partiel=partiel)
-    detecteur = Detecteur(pack or manifeste.get("pack") or "rh")
-    resultat = evalue(docs, detecteur)
-    pack_affiche = str(detecteur.pack)
-    if "/" in pack_affiche or "\\" in pack_affiche:
-        pack_affiche = Path(pack_affiche).stem
-    mode_affiche = detecteur.mode
+    if connecteur in (None, "sas"):
+        type_outil = "sas"
+        detecteur = Detecteur(pack or manifeste.get("pack") or "rh")
+        resultat = evalue(docs, detecteur)
+        pack_affiche = str(detecteur.pack)
+        if "/" in pack_affiche or "\\" in pack_affiche:
+            pack_affiche = Path(pack_affiche).stem
+        mode_affiche = detecteur.mode
+    else:
+        externe = connecteur if isinstance(connecteur, Connecteur) else creer_connecteur(connecteur)
+        type_outil = externe.type
+        resultat = evalue_connecteur(docs, externe)
+        pack_affiche = externe.nom
+        mode_affiche = externe.mode
 
     n = resultat["docs"]
     k = len(resultat["fuites"])
@@ -218,6 +238,10 @@ def construire_statistiques(
         "documents_avec_alerte": resultat["alertes"],
         "documents_fuites_signalees": resultat["signales"],
     }
+    if type_outil != "sas":
+        # These indicators describe the Sas only: an external tool has no tokens, restoration or alerts.
+        indicateurs = {k: v for k, v in indicateurs.items() if k in (
+            "donnees_presentes", "donnees_non_masquees", "taux_donnees_non_masquees_pourcent")}
 
     formats_importes = Counter(meta.get("format", "") for meta in manifeste["documents"])
     stats = {
@@ -227,6 +251,7 @@ def construire_statistiques(
         "sous_titre": "Mesure des fuites résiduelles de la pseudonymisation",
         "destinataires": "DSI et DPO",
         "date": date.today().isoformat(),
+        "connecteur": {"type": type_outil, "nom": pack_affiche},
         "pack": pack_affiche,
         "mode_detection": mode_affiche,
         "partiel": bool(partiel and restants),
@@ -334,7 +359,12 @@ def textes_limites(stats: dict) -> list[str]:
         "comme une fuite, puisqu'aucun contenu ne part. Les masquages inutiles sont un indicateur de gêne, "
         "pas une mesure de fuite."),
         (f"Le résultat dépend du pack « {stats['pack']} » et de la version du détecteur ({stats['mode_detection']}). "
-        "Il ne préjuge ni d'un autre pack, ni d'une autre version, ni d'un autre lot de documents."),
+        "Il ne préjuge ni d'un autre pack, ni d'une autre version, ni d'un autre lot de documents.")
+        if est_sas(stats) else
+        (f"Le masquage mesuré est celui de l'outil externe « {stats['pack']} », tel que configuré lors de la mesure. "
+        "Les indicateurs propres au Sas (masquages inutiles, restauration exacte, documents bloqués, alertes) ne sont "
+        "pas calculés. Le résultat ne préjuge ni d'une autre configuration, ni d'une autre version, ni d'un autre lot "
+        "de documents."),
         ("La pseudonymisation n'est pas une anonymisation : le RGPD continue de s'appliquer. Ce rapport "
         "documente un risque résiduel, il ne le supprime pas et ne constitue pas une preuve d'absence de fuite."),
     ]
@@ -349,7 +379,7 @@ def textes_limites(stats: dict) -> list[str]:
             f"{_entier(d['lus_par_ocr'])} document(s) ont été lus par OCR : une erreur de reconnaissance peut "
             "masquer ou créer une donnée et modifier le taux mesuré."
         )
-    if stats["mode_detection"] == "règles seules":
+    if est_sas(stats) and stats["mode_detection"] == "règles seules":
         limites.append(
             "Le modèle de langue français n'était pas installé : la détection des noms de personnes repose sur "
             "les règles seules, et le taux mesuré ne vaut que pour ce mode."
@@ -360,6 +390,34 @@ def textes_limites(stats: dict) -> list[str]:
             "dans le périmètre ; ils ne sont pas comptés comme protégés."
         )
     return limites
+
+
+def _methode_sas(stats: dict) -> str:
+    """Method sentences about the Sas-only indicators, empty for an external tool."""
+    if not est_sas(stats):
+        return ""
+    return (" Un masquage inutile est un jeton qui ne recouvre aucune donnée annotée. La restauration exacte "
+            "compare le texte masqué puis restauré au texte d'origine, sans appeler de modèle de langage.")
+
+
+def _lignes_indicateurs(stats: dict) -> str:
+    """Build the HTML rows of the complementary indicators that exist for the measured tool."""
+    ind = stats["indicateurs"]
+    lignes = [
+        f"<tr><td>Données annotées présentes</td><td>{_entier(ind['donnees_presentes'])}</td></tr>",
+        (f"<tr><td>Données non masquées</td><td>{_entier(ind['donnees_non_masquees'])} "
+        f"({_pc(ind['taux_donnees_non_masquees_pourcent'])})</td></tr>"),
+    ]
+    if est_sas(stats):
+        lignes += [
+            (f"<tr><td>Masquages inutiles</td><td>{_entier(ind['masquages_inutiles'])} sur "
+            f"{_entier(ind['jetons_produits'])} jetons ({_pc(ind['taux_masquages_inutiles_pourcent'])})</td></tr>"),
+            (f"<tr><td>Restaurations exactes</td><td>{_entier(ind['restaurations_exactes'])} "
+            f"({_pc(ind['taux_restauration_exacte_pourcent'])})</td></tr>"),
+            f"<tr><td>Documents bloqués par le contrôle</td><td>{_entier(ind['documents_bloques'])}</td></tr>",
+            f"<tr><td>Documents avec au moins une alerte</td><td>{_entier(ind['documents_avec_alerte'])}</td></tr>",
+        ]
+    return "\n".join(lignes)
 
 
 def _liste_limites(stats: dict) -> str:
@@ -387,7 +445,6 @@ def rendre_rapport_html(stats: dict) -> str:
     """
     t = stats["taux_fuite"]
     d = stats["documents"]
-    ind = stats["indicateurs"]
     principal = t["taux_pourcent"]
     formats_txt = ", ".join(f"{k} : {v}" for k, v in d["formats"].items()) or "aucun"
     alerte_partiel = (
@@ -480,19 +537,14 @@ p{{margin:9px 0}}code{{background:#e8efec;border-radius:4px;padding:1px 5px;font
 <h2>Indicateurs complémentaires</h2>
 <div class="t"><table>
 <tbody>
-<tr><td>Données annotées présentes</td><td>{_entier(ind['donnees_presentes'])}</td></tr>
-<tr><td>Données non masquées</td><td>{_entier(ind['donnees_non_masquees'])} ({_pc(ind['taux_donnees_non_masquees_pourcent'])})</td></tr>
-<tr><td>Masquages inutiles</td><td>{_entier(ind['masquages_inutiles'])} sur {_entier(ind['jetons_produits'])} jetons ({_pc(ind['taux_masquages_inutiles_pourcent'])})</td></tr>
-<tr><td>Restaurations exactes</td><td>{_entier(ind['restaurations_exactes'])} ({_pc(ind['taux_restauration_exacte_pourcent'])})</td></tr>
-<tr><td>Documents bloqués par le contrôle</td><td>{_entier(ind['documents_bloques'])}</td></tr>
-<tr><td>Documents avec au moins une alerte</td><td>{_entier(ind['documents_avec_alerte'])}</td></tr>
+{_lignes_indicateurs(stats)}
 </tbody>
 </table></div>
 <h2>Recommandations</h2>
 <ul>{_liste_recommandations(stats)}</ul>
 <h2>Méthode</h2>
-<p>Chaque document est annoté manuellement après relecture intégrale. Les entités annotées (positions en caractères, fin exclue) servent de référence. Une donnée annotée compte comme non masquée dès qu'un seul de ses mots reste lisible dans le texte produit par le Sas. Un document est compté « avec fuite » dès qu'au moins une de ses données annotées n'est pas entièrement masquée. L'intervalle de confiance est calculé par la méthode de Wilson au seuil de 95 %.</p>
-<p>Le taux par type rapporte le nombre d'occurrences non masquées au nombre d'occurrences annotées. Le taux par format rapporte le nombre de documents avec fuite au nombre de documents analysés de ce format. Un masquage inutile est un jeton qui ne recouvre aucune donnée annotée. La restauration exacte compare le texte masqué puis restauré au texte d'origine, sans appeler de modèle de langage.</p>
+<p>Chaque document est annoté manuellement après relecture intégrale. Les entités annotées (positions en caractères, fin exclue) servent de référence. Une donnée annotée compte comme non masquée dès qu'un seul de ses mots reste lisible dans le texte produit par l'outil de masquage mesuré. Un document est compté « avec fuite » dès qu'au moins une de ses données annotées n'est pas entièrement masquée. L'intervalle de confiance est calculé par la méthode de Wilson au seuil de 95 %.</p>
+<p>Le taux par type rapporte le nombre d'occurrences non masquées au nombre d'occurrences annotées. Le taux par format rapporte le nombre de documents avec fuite au nombre de documents analysés de ce format.{_methode_sas(stats)}</p>
 <h2>Limites</h2>
 <ul>{_liste_limites(stats)}</ul>
 <h2>Traçabilité</h2>
@@ -509,6 +561,7 @@ def generer_rapport(
     fictif: bool = False,
     pdf: bool = False,
     dpia: bool = False,
+    connecteur: str | Connecteur | None = None,
 ) -> dict:
     """Write the HTML report and its aggregated JSON equivalent.
 
@@ -520,6 +573,7 @@ def generer_rapport(
         fictif: Add the "Exemple fictif" mention.
         pdf: Also write a PDF next to the HTML file (requires ``reportlab``).
         dpia: Also write the Markdown annex for a data protection impact assessment.
+        connecteur: Masking tool to measure, see :func:`construire_statistiques`.
 
     Returns:
         Paths of the produced files (``pdf`` and ``dpia`` keys only when requested),
@@ -532,7 +586,7 @@ def generer_rapport(
         from .rapport_pdf import verifier_disponible
 
         verifier_disponible()
-    stats = construire_statistiques(espace, pack=pack, partiel=partiel, fictif=fictif)
+    stats = construire_statistiques(espace, pack=pack, partiel=partiel, fictif=fictif, connecteur=connecteur)
     if sortie is None:
         chemin_html = dossier_rapports(espace) / FICHIER_RAPPORT
     else:

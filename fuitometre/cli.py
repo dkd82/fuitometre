@@ -20,6 +20,7 @@ from pathlib import Path
 from sas.detection import modele_disponible
 
 from .comparaison import RapportInvalide, comparer_fichiers, rendre_texte
+from .connecteurs import ErreurConnecteur, creer_connecteur
 from .espace import (
     AucunDocumentImportable,
     ErreurMesure,
@@ -84,6 +85,11 @@ def construire_parseur() -> argparse.ArgumentParser:
     rap.add_argument("--sortie", default=None, help="Fichier HTML (défaut : <espace>/rapports/rapport-fuitometre.html)")
     rap.add_argument("--pack", default=None, help="Pack de détection (défaut : celui de l'import)")
     rap.add_argument("--partiel", action="store_true", help="Accepter un rapport sur les seuls documents relus")
+    rap.add_argument(
+        "--connecteur", default="sas",
+        help="Outil de masquage à mesurer : sas (défaut), cmd:<commande> ou py:<module>:<fonction>",
+    )
+    rap.add_argument("--delai", type=float, default=60.0, help="Délai maximal par document pour cmd: (secondes, défaut : 60)")
     rap.add_argument("--pdf", action="store_true", help="Écrire aussi le rapport en PDF (pip install \"fuitometre[pdf]\")")
     rap.add_argument("--dpia", action="store_true", help="Écrire aussi l'annexe pré-remplie pour l'AIPD (Markdown)")
 
@@ -222,11 +228,19 @@ def _commande_exporter(o) -> int:
     return 0
 
 
+def _connecteur(o):
+    """Build the connector requested on the command line, or ``None`` for the Sas."""
+    if o.connecteur in (None, "sas"):
+        return None
+    return creer_connecteur(o.connecteur, delai=o.delai)
+
+
 def _commande_rapport(o) -> int:
     """Run ``rapport`` and summarize the computed leak rate."""
     try:
         resultat = generer_rapport(
             o.espace, sortie=o.sortie, pack=o.pack, partiel=o.partiel, pdf=o.pdf, dpia=o.dpia,
+            connecteur=_connecteur(o),
         )
     except ExportIncomplet as e:
         print(f"Rapport refusé : {e}", file=sys.stderr)
@@ -239,7 +253,7 @@ def _commande_rapport(o) -> int:
     except AucunDocumentImportable as e:
         print(f"Rapport refusé : {e}", file=sys.stderr)
         return 2
-    except PdfIndisponible as e:
+    except (PdfIndisponible, ErreurConnecteur) as e:
         print(f"Rapport refusé : {e}", file=sys.stderr)
         return 2
     stats = resultat["statistiques"]

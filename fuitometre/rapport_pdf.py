@@ -76,7 +76,7 @@ def ecrire_rapport_pdf(stats: dict, chemin: str | Path) -> str:
         TableStyle,
     )
 
-    from .rapport import textes_limites
+    from .rapport import est_sas, textes_limites
 
     nuit = colors.HexColor("#12302d")
     vert = colors.HexColor("#0b6b57")
@@ -177,14 +177,18 @@ def ecrire_rapport_pdf(stats: dict, chemin: str | Path) -> str:
                       [34 * mm, 30 * mm, 30 * mm, 30 * mm, 50 * mm]))
 
     el.append(Paragraph("Indicateurs complémentaires", st["h2"]))
-    el.append(tableau(["Indicateur", "Valeur"], [
+    lignes_ind = [
         ["Données annotées présentes", str(ind["donnees_presentes"])],
         ["Données non masquées", f"{ind['donnees_non_masquees']} ({_pc(ind['taux_donnees_non_masquees_pourcent'])})"],
-        ["Masquages inutiles", f"{ind['masquages_inutiles']} sur {ind['jetons_produits']} jetons ({_pc(ind['taux_masquages_inutiles_pourcent'])})"],
-        ["Restaurations exactes", f"{ind['restaurations_exactes']} ({_pc(ind['taux_restauration_exacte_pourcent'])})"],
-        ["Documents bloqués par le contrôle", str(ind["documents_bloques"])],
-        ["Documents avec au moins une alerte", str(ind["documents_avec_alerte"])],
-    ], [90 * mm, largeur - 90 * mm]))
+    ]
+    if est_sas(stats):
+        lignes_ind += [
+            ["Masquages inutiles", f"{ind['masquages_inutiles']} sur {ind['jetons_produits']} jetons ({_pc(ind['taux_masquages_inutiles_pourcent'])})"],
+            ["Restaurations exactes", f"{ind['restaurations_exactes']} ({_pc(ind['taux_restauration_exacte_pourcent'])})"],
+            ["Documents bloqués par le contrôle", str(ind["documents_bloques"])],
+            ["Documents avec au moins une alerte", str(ind["documents_avec_alerte"])],
+        ]
+    el.append(tableau(["Indicateur", "Valeur"], lignes_ind, [90 * mm, largeur - 90 * mm]))
 
     el.append(Paragraph("Recommandations", st["h2"]))
     for r in stats["recommandations"]:

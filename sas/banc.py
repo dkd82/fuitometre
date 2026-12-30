@@ -34,6 +34,44 @@ def mots(s: str) -> Counter:
     return Counter(re.findall(r"\w{2,}", s))
 
 
+def mots_ideaux(texte: str, entites: list[dict]) -> Counter:
+    """Words of a text once every annotated entity has been removed.
+
+    Arguments:
+        texte: Original text.
+        entites: Annotated entities ``{"type", "debut", "fin"}``, in any order.
+
+    Returns:
+        Word counter of the ideal masked text.
+    """
+    ideal, pos = "", 0
+    for e in sorted(entites, key=lambda e: e["debut"]):
+        ideal += texte[pos:e["debut"]] + " "
+        pos = e["fin"]
+    return mots(ideal + texte[pos:])
+
+
+def oublis(texte: str, entites: list[dict], restes: Counter) -> tuple[list[tuple[str, str]], set[str]]:
+    """Annotated entities that still have a readable word in a masked text.
+
+    Arguments:
+        texte: Original text.
+        entites: Annotated entities.
+        restes: Words of the masked text that are not in the ideal text.
+
+    Returns:
+        The forgotten ``(type, value)`` pairs and the set of forgotten words.
+    """
+    perdues, restants = [], set()
+    for e in entites:
+        valeur = texte[e["debut"]:e["fin"]]
+        oublies = {w.casefold() for w in mots(valeur) if w in restes and w.casefold() not in PARTICULES}
+        if oublies:
+            restants |= oublies
+            perdues.append((e["type"], valeur))
+    return perdues, restants
+
+
 def evalue(docs: list[dict], det: Detecteur) -> dict:
     """Measures residual leaks from Sas on a list of annotated documents.
 
@@ -52,11 +90,7 @@ def evalue(docs: list[dict], det: Detecteur) -> dict:
     for doc in docs:
         t, ents = doc["texte"], sorted(doc["entites"], key=lambda e: e["debut"])
         # Ideal text: all annotated data removed.
-        ideal, pos = "", 0
-        for e in ents:
-            ideal += t[pos:e["debut"]] + " "
-            pos = e["fin"]
-        ideal = mots(ideal + t[pos:])
+        ideal = mots_ideaux(t, ents)
         coffre, debut = Coffre(det), time.perf_counter()
         formats[doc.get("format", "")] += 1
         for e in ents:
@@ -69,15 +103,10 @@ def evalue(docs: list[dict], det: Detecteur) -> dict:
         temps.append((time.perf_counter() - debut) * 1000)
         exacts += coffre.restaure(sortie) == t
         reste = mots(JETON.sub(" ", sortie)) - ideal  # extra words present = fragments of data
-        perdues, doutes = [], {d.casefold() for d in det.doutes(sortie)}
-        restants = set()
-        for e in ents:
-            valeur = t[e["debut"]:e["fin"]]
-            oublies = {w.casefold() for w in mots(valeur) if w in reste and w.casefold() not in PARTICULES}
-            if oublies:
-                restants |= oublies
-                rates[e["type"]] += 1
-                perdues.append((e["type"], valeur))
+        doutes = {d.casefold() for d in det.doutes(sortie)}
+        perdues, restants = oublis(t, ents, reste)
+        for typ, _ in perdues:
+            rates[typ] += 1
         vus = {w for d in doutes for w in re.findall(r"\w{2,}", d)}
         alertes += bool(doutes)
         mots_doute += len(doutes)

@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Connectors: `rapport --connecteur cmd:<command>` or `py:<module>:<function>` measures any masking tool with the same leak rule. Sas-only indicators are left out for external tools. Examples in `exemples/connecteurs/`.
 - Optional local OCR for scanned PDFs: `importer --ocr` (extra `ocr`, Tesseract with French data). OCR documents are flagged in the manifest and the report.
 - `annoter --hote` to listen on another interface inside a container, with a warning when it is not loopback.
 - `Dockerfile.fuitometre` and a `docker` workflow that smoke-tests the image without network and pushes it to GHCR on release.

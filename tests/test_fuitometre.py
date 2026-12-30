@@ -651,3 +651,56 @@ def test_annoter_hote_non_local_est_signale(tmp_path, monkeypatch, capsys):
     assert appels[-1]["hote"] == "127.0.0.1" and "ATTENTION" not in capsys.readouterr().err
     assert cli.main(["annoter", "--espace", str(espace), "--hote", "0.0.0.0"]) == 0
     assert appels[-1]["hote"] == "0.0.0.0" and "conteneur" in capsys.readouterr().err
+
+
+def test_connecteur_commande_mesure_un_outil_externe(tmp_path, capsys):
+    espace = _espace_demo(tmp_path)
+    script = RACINE / "exemples" / "connecteurs" / "masque_simple.py"
+    spec = f'cmd:"{sys.executable}" "{script}"'
+    capsys.readouterr()
+    assert cli.main(["rapport", "--espace", str(espace), "--connecteur", spec]) == 0
+    stats = json.loads((espace / "rapports" / "rapport-fuitometre.json").read_text(encoding="utf-8"))
+    assert stats["connecteur"] == {"type": "commande", "nom": script.name}
+    par_type = {t["type"]: t for t in stats["par_type"]}
+    assert par_type["EMAIL"]["non_masquees"] == 0          # the naive tool masks e-mail addresses
+    assert par_type["PERSONNE"]["non_masquees"] > 0        # and nothing else
+    assert "masquages_inutiles" not in stats["indicateurs"]
+    html_rapport = (espace / "rapports" / "rapport-fuitometre.html").read_text(encoding="utf-8")
+    assert "Masquages inutiles" not in html_rapport and "outil externe" in html_rapport
+
+
+def test_connecteur_python_et_erreurs(tmp_path, monkeypatch, capsys):
+    from fuitometre.connecteurs import ErreurConnecteur, creer_connecteur
+
+    (tmp_path / "mon_masque.py").write_text(
+        "import re\n\ndef masque(t):\n    return re.sub(r'[A-Z][a-z]+', 'X', t)\n\ndef casse(t):\n    return 3\n",
+        encoding="utf-8",
+    )
+    monkeypatch.syspath_prepend(str(tmp_path))
+    connecteur = creer_connecteur("py:mon_masque:masque")
+    assert connecteur.masque("Marie Dupont") == "X X"
+    with pytest.raises(ErreurConnecteur):
+        creer_connecteur("py:mon_masque:casse").masque("x")
+    for mauvais in ("nimporte", "cmd:", "py:inconnu:f", "py:mon_masque"):
+        with pytest.raises(ErreurConnecteur):
+            creer_connecteur(mauvais)
+    with pytest.raises(ErreurConnecteur, match="introuvable"):
+        creer_connecteur("cmd:programme-qui-nexiste-pas").masque("texte secret")
+
+    espace = _espace_demo(tmp_path)
+    capsys.readouterr()
+    assert cli.main(["rapport", "--espace", str(espace), "--connecteur", "py:mon_masque:masque"]) == 0
+    assert cli.main(["rapport", "--espace", str(espace), "--connecteur", "cmd:programme-qui-nexiste-pas"]) == 2
+    erreur = capsys.readouterr().err
+    assert "Rapport refusé" in erreur and "texte secret" not in erreur
+
+
+def test_connecteur_en_echec_ne_divulgue_pas_le_texte(tmp_path):
+    from fuitometre.connecteurs import ErreurConnecteur, creer_connecteur
+
+    script = tmp_path / "echec.py"
+    script.write_text("import sys\nsys.stderr.write(sys.stdin.read())\nsys.exit(3)\n", encoding="utf-8")
+    connecteur = creer_connecteur(f'cmd:"{sys.executable}" "{script}"')
+    with pytest.raises(ErreurConnecteur) as e:
+        connecteur.masque("Donnée très secrète")
+    assert "secrète" not in str(e.value) and "code 3" in str(e.value)
