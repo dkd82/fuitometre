@@ -40,6 +40,9 @@ dev = [
     "build>=1.0",
     "twine>=5.0",
 ]
+pdf = [
+    "reportlab>=4.0",
+]
 assets = [
     "reportlab>=4.0",
     "Pillow>=10.0",

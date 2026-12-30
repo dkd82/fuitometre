@@ -12,9 +12,12 @@ Example:
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from collections import Counter
+from pathlib import Path
 
+from .comparaison import RapportInvalide, comparer_fichiers, rendre_texte
 from .espace import (
     AucunDocumentImportable,
     ErreurMesure,
@@ -26,6 +29,7 @@ from .espace import (
     purger_espace,
 )
 from .rapport import generer_rapport
+from .rapport_pdf import PdfIndisponible
 
 ESPACE_DEFAUT = "espace-fuitometre"
 DEMO_DEFAUT = "demo-fuitometre"
@@ -68,6 +72,13 @@ def construire_parseur() -> argparse.ArgumentParser:
     rap.add_argument("--sortie", default=None, help="Fichier HTML (défaut : <espace>/rapports/rapport-fuitometre.html)")
     rap.add_argument("--pack", default=None, help="Pack de détection (défaut : celui de l'import)")
     rap.add_argument("--partiel", action="store_true", help="Accepter un rapport sur les seuls documents relus")
+    rap.add_argument("--pdf", action="store_true", help="Écrire aussi le rapport en PDF (pip install \"fuitometre[pdf]\")")
+    rap.add_argument("--dpia", action="store_true", help="Écrire aussi l'annexe pré-remplie pour l'AIPD (Markdown)")
+
+    cmp_ = sous.add_parser("comparer", aliases=["compare"], help="Comparer deux rapports JSON agrégés dans le temps")
+    cmp_.add_argument("--avant", required=True, help="Rapport JSON de la mesure précédente")
+    cmp_.add_argument("--apres", required=True, help="Rapport JSON de la mesure récente")
+    cmp_.add_argument("--sortie", default=None, help="Écrire aussi la comparaison au format JSON")
 
     dem = sous.add_parser(
         "demo",
@@ -177,7 +188,9 @@ def _commande_exporter(o) -> int:
 def _commande_rapport(o) -> int:
     """Run ``rapport`` and summarize the computed leak rate."""
     try:
-        resultat = generer_rapport(o.espace, sortie=o.sortie, pack=o.pack, partiel=o.partiel)
+        resultat = generer_rapport(
+            o.espace, sortie=o.sortie, pack=o.pack, partiel=o.partiel, pdf=o.pdf, dpia=o.dpia,
+        )
     except ExportIncomplet as e:
         print(f"Rapport refusé : {e}", file=sys.stderr)
         print(
@@ -189,10 +202,17 @@ def _commande_rapport(o) -> int:
     except AucunDocumentImportable as e:
         print(f"Rapport refusé : {e}", file=sys.stderr)
         return 2
+    except PdfIndisponible as e:
+        print(f"Rapport refusé : {e}", file=sys.stderr)
+        return 2
     stats = resultat["statistiques"]
     t = stats["taux_fuite"]
     print(f"Rapport Fuitomètre DSI/DPO : {resultat['html']}")
     print(f"Agrégats JSON : {resultat['json']}")
+    if "pdf" in resultat:
+        print(f"Rapport PDF : {resultat['pdf']}")
+    if "dpia" in resultat:
+        print(f"Annexe AIPD à compléter : {resultat['dpia']}")
     print(
         f"Taux de fuite : {t['taux_pourcent']:.1f} % (IC 95 % : "
         f"{t['ic95_pourcent'][0]:.1f} à {t['ic95_pourcent'][1]:.1f} %), "
@@ -201,6 +221,22 @@ def _commande_rapport(o) -> int:
     if stats["partiel"]:
         print(f"ATTENTION : rapport partiel, {stats['documents']['non_relus']} document(s) non relu(s) exclu(s).")
     print("Aucune valeur réelle ne figure dans le rapport : seuls des agrégats y sont écrits.")
+    return 0
+
+
+def _commande_comparer(o) -> int:
+    """Run ``comparer`` on two aggregated JSON reports."""
+    try:
+        resultat = comparer_fichiers(o.avant, o.apres)
+    except RapportInvalide as e:
+        print(f"Comparaison refusée : {e}", file=sys.stderr)
+        return 2
+    print(rendre_texte(resultat))
+    if o.sortie:
+        chemin = Path(o.sortie).expanduser()
+        chemin.parent.mkdir(parents=True, exist_ok=True)
+        chemin.write_text(json.dumps(resultat, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        print(f"Comparaison JSON : {chemin}")
     return 0
 
 
@@ -272,6 +308,7 @@ def main(argv: list[str] | None = None) -> int:
         "annotate": "annoter",
         "export": "exporter",
         "report": "rapport",
+        "compare": "comparer",
         "purge": "purger",
         "supprimer": "purger",
         "nettoyer": "purger",
@@ -286,6 +323,8 @@ def main(argv: list[str] | None = None) -> int:
             return _commande_exporter(o)
         if o.commande == "rapport":
             return _commande_rapport(o)
+        if o.commande == "comparer":
+            return _commande_comparer(o)
         if o.commande in ("demo", "démo"):
             return _commande_demo(o)
         if o.commande == "purger":

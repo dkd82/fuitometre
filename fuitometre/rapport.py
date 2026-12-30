@@ -12,6 +12,7 @@ Example:
 """
 from __future__ import annotations
 
+import hashlib
 import html
 import json
 from collections import Counter
@@ -21,6 +22,7 @@ from pathlib import Path
 from sas.banc import evalue, wilson
 from sas.detection import Detecteur
 
+from . import __version__
 from .espace import (
     _documents_annotes,
     _ecrire_texte,
@@ -36,6 +38,112 @@ def _pourcent(numerateur: float, denominateur: float) -> float | None:
     if not denominateur:
         return None
     return round(100.0 * numerateur / denominateur, 2)
+
+
+def _empreinte_jeu(docs: list[dict]) -> str:
+    """Fingerprint the measured sample without exposing any of its content.
+
+    Each document is hashed together with its annotations, the digests are
+    sorted, then hashed again. The result does not depend on document
+    identifiers or on the order of import, so the same reviewed sample gives
+    the same fingerprint on every run.
+
+    Arguments:
+        docs: Reviewed documents, as returned by ``_documents_annotes``.
+
+    Returns:
+        Hexadecimal SHA-256 digest.
+    """
+    digests = []
+    for doc in docs:
+        entites = sorted((e["type"], e["debut"], e["fin"]) for e in doc["entites"])
+        charge = json.dumps([doc["texte"], entites], ensure_ascii=False, separators=(",", ":"))
+        digests.append(hashlib.sha256(charge.encode("utf-8")).hexdigest())
+    return hashlib.sha256("\n".join(sorted(digests)).encode("ascii")).hexdigest()
+
+
+def taille_echantillon(marge_points: float, proportion: float = 0.5) -> int:
+    """Number of documents needed for a given half-width of the 95% interval.
+
+    Arguments:
+        marge_points: Wanted half-width, in percentage points.
+        proportion: Expected leak rate between 0 and 1; 0.5 is the worst case.
+
+    Returns:
+        Documents required, using the normal approximation.
+    """
+    marge = marge_points / 100.0
+    return int(-(-1.96 ** 2 * proportion * (1 - proportion) // (marge ** 2)))
+
+
+_ACTIONS_TYPE = {
+    "PERSONNE": "Compléter les dictionnaires de noms et de prénoms du pack, puis revoir les règles de détection des personnes.",
+}
+
+
+def construire_recommandations(stats: dict) -> list[dict]:
+    """Derive prioritized actions from the aggregates only.
+
+    Arguments:
+        stats: Dictionary built by :func:`construire_statistiques` (without recommendations).
+
+    Returns:
+        List of ``{"priorite", "sujet", "action"}`` dictionaries, most urgent first.
+    """
+    recos: list[dict] = []
+    ordre = {"haute": 0, "moyenne": 1, "basse": 2}
+    for t in stats["par_type"]:
+        if not t["non_masquees"]:
+            continue
+        taux = t["taux_fuite_pourcent"] or 0.0
+        priorite = "haute" if taux >= 20 else "moyenne" if taux >= 5 else "basse"
+        nom = t["type"].lower().replace("_", " ")
+        action = _ACTIONS_TYPE.get(
+            t["type"],
+            "Ajouter ou corriger une règle de détection (motif ou dictionnaire du pack) pour ce type.",
+        )
+        recos.append({
+            "priorite": priorite,
+            "sujet": f"Type « {nom} » : {t['non_masquees']} sur {t['presentes']} occurrence(s) non masquée(s)",
+            "action": action + " Relancer ensuite la mesure sur le même échantillon.",
+        })
+    recos.sort(key=lambda r: ordre[r["priorite"]])
+    global_taux = stats["taux_fuite"]["taux_pourcent"] or 0.0
+    for f in stats["par_format"]:
+        if f["avec_fuite"] and f["documents"] >= 3 and (f["taux_fuite_pourcent"] or 0) > global_taux:
+            recos.append({
+                "priorite": "moyenne",
+                "sujet": f"Format {f['format']} : taux de fuite supérieur à la moyenne ({_pc(f['taux_fuite_pourcent'])})",
+                "action": "Vérifier que l'extraction du texte de ce format ne dégrade pas le masquage.",
+            })
+    d = stats["documents"]
+    if d["scannes_exclus"]:
+        recos.append({
+            "priorite": "moyenne",
+            "sujet": f"{d['scannes_exclus']} PDF probablement scanné(s) hors périmètre",
+            "action": "Passer ces PDF à l'OCR, les importer à nouveau, puis relancer la mesure.",
+        })
+    n = stats["taux_fuite"]["documents"]
+    cible = taille_echantillon(5)
+    if n < cible:
+        recos.append({
+            "priorite": "basse",
+            "sujet": f"Échantillon de {n} document(s) : intervalle de confiance large",
+            "action": (
+                f"Pour une précision d'environ ±5 points dans le cas le plus défavorable, prévoir "
+                f"{cible} documents relus ; ±10 points : {taille_echantillon(10)} documents."
+            ),
+        })
+    if not recos:
+        recos.append({
+            "priorite": "basse",
+            "sujet": "Aucune fuite observée sur cet échantillon",
+            "action": (
+                "Ce résultat ne prouve pas l'absence de fuite : consulter l'intervalle de confiance "
+                "et refaire une mesure sur un nouvel échantillon après toute modification du masquage."
+            ),
+        })
+    return recos
 
 
 def construire_statistiques(
@@ -142,7 +250,13 @@ def construire_statistiques(
         "par_type": par_type,
         "par_format": par_format,
         "indicateurs": indicateurs,
+        "tracabilite": {
+            "version_outil": __version__,
+            "empreinte_algorithme": "SHA-256",
+            "empreinte_jeu_mesure": _empreinte_jeu(docs),
+        },
     }
+    stats["recommandations"] = construire_recommandations(stats)
     return stats
 
 
@@ -198,8 +312,8 @@ def _lignes_formats(stats: dict) -> str:
     return "\n".join(lignes)
 
 
-def _liste_limites(stats: dict) -> str:
-    """Build the HTML list of the limits that apply to the measurement."""
+def textes_limites(stats: dict) -> list[str]:
+    """List the limits that apply to the measurement, as plain text."""
     d = stats["documents"]
     limites = [
         ("L'échantillon est celui qui a été fourni et annoté ; il n'est pas nécessairement représentatif de "
@@ -234,7 +348,21 @@ def _liste_limites(stats: dict) -> str:
             "Les PDF probablement scannés doivent être traités par OCR puis importés à nouveau pour entrer "
             "dans le périmètre ; ils ne sont pas comptés comme protégés."
         )
-    return "\n".join(f"<li>{html.escape(x)}</li>" for x in limites)
+    return limites
+
+
+def _liste_limites(stats: dict) -> str:
+    """Build the HTML list of the limits that apply to the measurement."""
+    return "\n".join(f"<li>{html.escape(x)}</li>" for x in textes_limites(stats))
+
+
+def _liste_recommandations(stats: dict) -> str:
+    """Build the HTML list of the recommendations."""
+    return "\n".join(
+        f'<li><strong>Priorité {html.escape(r["priorite"])}.</strong> {html.escape(r["sujet"])}. '
+        f'{html.escape(r["action"])}</li>'
+        for r in stats["recommandations"]
+    )
 
 
 def rendre_rapport_html(stats: dict) -> str:
@@ -349,11 +477,15 @@ p{{margin:9px 0}}code{{background:#e8efec;border-radius:4px;padding:1px 5px;font
 <tr><td>Documents avec au moins une alerte</td><td>{_entier(ind['documents_avec_alerte'])}</td></tr>
 </tbody>
 </table></div>
+<h2>Recommandations</h2>
+<ul>{_liste_recommandations(stats)}</ul>
 <h2>Méthode</h2>
 <p>Chaque document est annoté manuellement après relecture intégrale. Les entités annotées (positions en caractères, fin exclue) servent de référence. Une donnée annotée compte comme non masquée dès qu'un seul de ses mots reste lisible dans le texte produit par le Sas. Un document est compté « avec fuite » dès qu'au moins une de ses données annotées n'est pas entièrement masquée. L'intervalle de confiance est calculé par la méthode de Wilson au seuil de 95 %.</p>
 <p>Le taux par type rapporte le nombre d'occurrences non masquées au nombre d'occurrences annotées. Le taux par format rapporte le nombre de documents avec fuite au nombre de documents analysés de ce format. Un masquage inutile est un jeton qui ne recouvre aucune donnée annotée. La restauration exacte compare le texte masqué puis restauré au texte d'origine, sans appeler de modèle de langage.</p>
 <h2>Limites</h2>
 <ul>{_liste_limites(stats)}</ul>
+<h2>Traçabilité</h2>
+<p>Version de l'outil : <code>{html.escape(stats['tracabilite']['version_outil'])}</code>. Empreinte {html.escape(stats['tracabilite']['empreinte_algorithme'])} du jeu mesuré : <code>{html.escape(stats['tracabilite']['empreinte_jeu_mesure'])}</code>. Deux rapports portant la même empreinte ont été calculés sur le même échantillon relu ; elle ne révèle aucun contenu.</p>
 <p class="pied">Rapport du Fuitomètre. « La fuite ne se suppose pas, elle se mesure. » Ce document est agrégé : il ne contient aucune valeur réelle, aucun identifiant de document, aucun nom de fichier source et aucun exemple de donnée. Il doit être conservé avec le dossier de conformité ; les documents importés, les annotations et les exports doivent être supprimés après la mesure avec la commande de purge.</p>
 </main></body></html>"""
 
@@ -364,6 +496,8 @@ def generer_rapport(
     pack: str | None = None,
     partiel: bool = False,
     fictif: bool = False,
+    pdf: bool = False,
+    dpia: bool = False,
 ) -> dict:
     """Write the HTML report and its aggregated JSON equivalent.
 
@@ -373,10 +507,20 @@ def generer_rapport(
         pack: Detection pack to replay, or ``None`` for the one from the import.
         partiel: Accept a report limited to the reviewed documents.
         fictif: Add the "Exemple fictif" mention.
+        pdf: Also write a PDF next to the HTML file (requires ``reportlab``).
+        dpia: Also write the Markdown annex for a data protection impact assessment.
 
     Returns:
-        Paths of the produced HTML and JSON files, with their statistics.
+        Paths of the produced files (``pdf`` and ``dpia`` keys only when requested),
+        with their statistics.
+
+    Raises:
+        PdfIndisponible: If a PDF is requested and ``reportlab`` is not installed.
     """
+    if pdf:
+        from .rapport_pdf import verifier_disponible
+
+        verifier_disponible()
     stats = construire_statistiques(espace, pack=pack, partiel=partiel, fictif=fictif)
     if sortie is None:
         chemin_html = dossier_rapports(espace) / FICHIER_RAPPORT
@@ -389,4 +533,15 @@ def generer_rapport(
     chemin_json = chemin_html.with_suffix(".json")
     _ecrire_texte(chemin_html, rendre_rapport_html(stats))
     _ecrire_texte(chemin_json, json.dumps(stats, ensure_ascii=False, indent=2) + "\n")
-    return {"html": str(chemin_html), "json": str(chemin_json), "statistiques": stats}
+    resultat = {"html": str(chemin_html), "json": str(chemin_json), "statistiques": stats}
+    if pdf:
+        from .rapport_pdf import ecrire_rapport_pdf
+
+        resultat["pdf"] = ecrire_rapport_pdf(stats, chemin_html.with_suffix(".pdf"))
+    if dpia:
+        from .dpia import rendre_annexe_dpia
+
+        chemin_dpia = chemin_html.with_name(chemin_html.stem + "-annexe-dpia.md")
+        _ecrire_texte(chemin_dpia, rendre_annexe_dpia(stats))
+        resultat["dpia"] = str(chemin_dpia)
+    return resultat
