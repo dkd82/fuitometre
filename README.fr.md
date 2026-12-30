@@ -26,13 +26,21 @@ Pour supprimer la démo : `python -m fuitometre purger --espace demo-fuitometre 
 
 ## Mesurer sur les documents d'un client
 
-Installation (Python 3.11 à 3.13) :
+Installation par PyPI (Python 3.11 à 3.13) :
+
+```bash
+pip install fuitometre
+```
+
+Depuis un clone du dépôt :
 
 ```bash
 python -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 ```
+
+Une fois installé, `fuitometre` et `python -m fuitometre` sont équivalents.
 
 Déroulé local, sans aucun appel réseau :
 

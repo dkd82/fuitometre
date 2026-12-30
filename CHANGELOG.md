@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-30
+
+### Added
+
+- PyPI distribution metadata, console script `fuitometre` and GitHub trusted publishing workflow.
+- Dependency on `fr-core-news-md` resolved from PyPI instead of a direct GitHub URL.
+
 ## [0.1.0] - 2026-12-30
 
 Initial release of the local residual leak measurement tool.
@@ -25,5 +32,6 @@ Initial release of the local residual leak measurement tool.
 - Compatibility aliases for `python -m sas.mesure` and `sas.mesure.*`.
 - French and English documentation, Apache-2.0 license and contribution files.
 
-[Unreleased]: https://github.com/dkd82/fuitometre/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/dkd82/fuitometre/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/dkd82/fuitometre/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/dkd82/fuitometre/releases/tag/v0.1.0

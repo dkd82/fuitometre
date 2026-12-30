@@ -10,3 +10,7 @@ espace-fuitometre/
 .ruff_cache/
 *.egg-info/
 .DS_Store
+
+dist/
+build/
+*.egg-info/

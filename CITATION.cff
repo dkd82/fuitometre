@@ -3,7 +3,7 @@ message: "If you use this software, please cite it using the metadata below."
 type: software
 title: "Fuitomètre"
 abstract: "Local-first measurement of residual leaks left by a pseudonymization pipeline, with human annotation, Wilson confidence intervals and an aggregated IT/DPO report."
-version: "0.1.0"
+version: "0.1.1"
 date-released: "2026-12-30"
 license: "Apache-2.0"
 repository-code: "https://github.com/dkd82/fuitometre"

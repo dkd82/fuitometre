@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "fuitometre"
-version = "0.1.0"
+version = "0.1.1"
 description = "Local-first measurement of residual leaks left by a pseudonymization pipeline."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -29,7 +29,7 @@ dependencies = [
     "PyYAML==6.0.5",
     "spacy==3.8.21",
     "wordfreq==3.1.1",
-    "fr_core_news_md @ https://github.com/explosion/spacy-models/releases/download/fr_core_news_md-3.8.0/fr_core_news_md-3.8.0-py3-none-any.whl",
+    "fr-core-news-md==3.8.0",
     "pypdf==6.21.4",
 ]
 
@@ -37,6 +37,8 @@ dependencies = [
 dev = [
     "pytest>=7.0",
     "ruff>=0.4",
+    "build>=1.0",
+    "twine>=5.0",
 ]
 assets = [
     "reportlab>=4.0",
@@ -47,6 +49,9 @@ assets = [
 Homepage = "https://fuitometre.optidata-services.com"
 Repository = "https://github.com/dkd82/fuitometre"
 Issues = "https://github.com/dkd82/fuitometre/issues"
+
+[project.scripts]
+fuitometre = "fuitometre.cli:main"
 
 [tool.setuptools.packages.find]
 include = ["fuitometre*", "sas*"]

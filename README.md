@@ -29,10 +29,18 @@ To remove the demo: `python -m fuitometre purger --espace demo-fuitometre --oui 
 Installation (Python 3.11 to 3.13):
 
 ```bash
+pip install fuitometre
+```
+
+From a clone of the repository:
+
+```bash
 python -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 ```
+
+Once installed, `fuitometre` and `python -m fuitometre` are equivalent.
 
 Local workflow, with no network call:
 
