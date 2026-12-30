@@ -461,7 +461,8 @@ def test_site_vitrine_statique_sans_ressource_distante():
                 self.refs.append(attributs["src"])
             if "style" in attributs:
                 self.inline.append(tag)
-            if tag == "script" and "src" not in attributs:
+            # Les blocs de données JSON-LD ne sont pas exécutés : ils restent compatibles avec la CSP.
+            if tag == "script" and "src" not in attributs and attributs.get("type") != "application/ld+json":
                 self.inline.append("script")
 
     analyse = Analyse()
