@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Detection packs `sante` and `juridique`; the data types of the chosen pack are offered in the annotation page even when none was detected.
 - Site: English version (`/en/`), pilot assessment page priced on quote, public benchmark page with reproducible figures and caveats, hreflang and multilingual sitemap. `scripts/generer_pages_site.py` regenerates the sample report and the benchmark.
 - Several annotators: `annoter --annotateur`, `accord` (word-level Cohen's kappa and entity F1), and `--reference NAME|union|intersection` for `rapport` and `exporter`. The report adds an agreement section and a limit when kappa is below 0.60.
 - Connectors: `rapport --connecteur cmd:<command>` or `py:<module>:<function>` measures any masking tool with the same leak rule. Sas-only indicators are left out for external tools. Examples in `exemples/connecteurs/`.

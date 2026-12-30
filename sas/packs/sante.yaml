@@ -1,0 +1,43 @@
+# Pack métier santé. Il s'ajoute aux règles communes (NIR, IBAN, e-mail, téléphone, adresse, personnes).
+# Il détecte des identifiants de dossier et de professionnel, pas les informations médicales elles-mêmes :
+# un diagnostic ou un traitement reste une donnée indirecte, que Fuitomètre ne compte pas.
+nom: sante
+
+dictionnaire: {}
+
+motifs:
+  # Numéro RPPS (11 chiffres) ou ADELI (9 chiffres), annoncé par son libellé.
+  RPPS: ['(?i:\bRPPS|\bADELI)\s*(?:n°|numéro|:)?\s*(\d[\d \u00a0]{7,12}\d)\b']
+  # Numéro FINESS d'établissement (9 caractères), annoncé par son libellé.
+  FINESS: ['(?i:\bFINESS)\s*(?:n°|numéro|juridique|géographique|:)*\s*(\d[\dAB]\d{7})\b']
+  # Identifiant patient, dossier, séjour, ordonnance : libellé suivi d'un code.
+  DOSSIER_PATIENT: ['(?i:\b(?:IPP|identifiant patient|n° ?patient|patient n°|dossier(?: patient| médical)?|n° ?(?:de )?dossier|n° ?(?:de )?séjour|séjour|NDA|n° ?d[’'']admission|ordonnance|prescription)\s*(?:n°|numéro|:|#)?\s*)([A-Z]{0,4}[-/]?\d{5,12}(?:[-/]\d{1,6})?)\b']
+  # Numéro d'assuré, mutuelle, carte Vitale, CMU / complémentaire.
+  ASSURE: ['(?i:\b(?:n° ?(?:d[’'']adhérent|adhérent|mutuelle|contrat mutuelle)|adhérent|assuré|mutuelle)\s*(?:n°|numéro|:)?\s*)([A-Z]{0,3}\d{6,14})\b']
+  # Date d'entrée, de sortie, d'hospitalisation, de consultation : date liée à un séjour identifiable.
+  DATE_SOINS: ['(?i:\b(?:hospitalis[ée]e?|admis(?:e)?|entrée|sortie|consultation|intervention|opérée?|opéré)\s*(?:le|du|:)\s*)(\d{1,2}[/.\-]\d{1,2}[/.\-]\d{2,4})']
+
+jamais_masquer:
+  - Bonjour
+  - Cordialement
+  - Madame
+  - Monsieur
+  - Docteur
+  - Service
+  - Urgences
+  - Consultation
+  - Ordonnance
+  - Compte rendu
+  - Hôpital
+  - Clinique
+  - Pharmacie
+  - Cardiologie
+  - Pédiatrie
+  - Radiologie
+  - Oncologie
+  - Chirurgie
+  - Diagnostic
+  - Traitement
+  - Sécurité sociale
+  - Assurance Maladie
+  - Haute Autorité de Santé

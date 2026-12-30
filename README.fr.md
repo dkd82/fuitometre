@@ -231,6 +231,8 @@ Avec `SAS_STRICT=0`, la requête part et l'en-tête `X-Sas-Doutes` donne le nomb
 
 ### Adapter à un secteur
 
+Packs fournis : `rh` (défaut), `sante` (dossier patient, RPPS/ADELI, FINESS, numéro d'assuré, dates de soins) et `juridique` (numéros de dossier et de pourvoi, barreau, RCS/SIREN, dates d'audience). Choisissez-en un avec `--pack sante` ; ses types de données sont proposés dans la page d'annotation même si aucun n'a été détecté. Ils détectent des identifiants, pas les faits médicaux ou juridiques, qui restent des données indirectes que Fuitomètre ne compte pas.
+
 Copiez `sas/packs/rh.yaml`, changez le dictionnaire et les motifs, puis lancez avec `SAS_PACK=nom_du_fichier`.
 
 ## Tests
