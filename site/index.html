@@ -128,6 +128,7 @@
       <a href="/benchmark.html">Benchmark</a>
       <a href="/securite.html">Sécurité</a>
       <a href="#faq">FAQ</a>
+      <a href="https://github.com/dkd82/fuitometre" rel="noopener">GitHub</a>
       <a href="/en/" hreflang="en" lang="en">English</a>
     </nav>
     <a class="bouton bouton-petit bouton-entete" href="/pilote.html">Diagnostic pilote</a>
@@ -519,13 +520,14 @@ Cordialement,
         </div>
         <div class="terminal-corps">
           <p><span class="prompt">$</span> python -m fuitometre importer <span class="option">--source</span> ./documents <span class="option">--espace</span> ./espace-fuitometre</p>
-          <p class="sortie">5 documents importés, 1 PDF scanné signalé</p>
+          <p class="sortie">Import terminé : 5 document(s) importé(s) (DOCX 1, EML 1, PDF 1, TXT 2)</p>
+          <p class="sortie">PDF probablement scannés, NON importés (OCR nécessaire, option --ocr) : 1</p>
           <p><span class="prompt">$</span> python -m fuitometre annoter <span class="option">--espace</span> ./espace-fuitometre</p>
-          <p class="sortie">Ouvrez : http://127.0.0.1:8765/#jeton=…</p>
+          <p class="sortie">Ouvrez cette adresse dans votre navigateur : http://127.0.0.1:8765/#jeton=…</p>
           <p><span class="prompt">$</span> python -m fuitometre rapport <span class="option">--espace</span> ./espace-fuitometre</p>
-          <p class="sortie">Rapport : ./espace-fuitometre/rapports/rapport-fuitometre.html</p>
+          <p class="sortie">Rapport Fuitomètre DSI/DPO : ./espace-fuitometre/rapports/rapport-fuitometre.html</p>
           <p><span class="prompt">$</span> python -m fuitometre purger <span class="option">--espace</span> ./espace-fuitometre <span class="option">--oui</span></p>
-          <p class="sortie">5 documents, annotations et exports supprimés</p>
+          <p class="sortie">Purge terminée dans ./espace-fuitometre : 11 fichier(s) supprimé(s).</p>
           <p class="curseur" aria-hidden="true">▋</p>
         </div>
         <div class="terminal-pied">
@@ -639,12 +641,12 @@ Cordialement,
         </div>
         <div class="panneau-contact-essai">
           <span class="essai-etiquette">Essayer localement</span>
-          <p>Une commande suffit pour dérouler la démo fictive complète sur votre machine.</p>
+          <p>Installez le paquet, puis lancez la démo fictive complète sur votre machine (Python 3.11 à 3.13).</p>
           <div class="commande-copie">
-            <code id="commande-demo">python -m fuitometre demo</code>
+            <code id="commande-demo">pip install fuitometre &amp;&amp; python -m fuitometre demo</code>
             <button type="button" class="bouton-copier" data-copier="commande-demo">Copier</button>
           </div>
-          <p class="essai-mention">Document fictif, aucun envoi, rapport d'exemple inclus</p>
+          <p class="essai-mention">Document fictif, aucun envoi, rapport d'exemple inclus. <a href="https://github.com/dkd82/fuitometre" rel="noopener">Code source sur GitHub</a>, licence Apache-2.0.</p>
         </div>
       </div>
     </div>

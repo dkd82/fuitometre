@@ -1279,3 +1279,29 @@ def test_site_mentions_legales_tarif_et_promesse_nuancee():
                      else ("an external connector you choose", "a connector that calls a remote service"))
         assert all(f in page for f in fragments), nom
         assert ("mentions-legales.html" if nom == "index.html" else "en/legal.html") in page
+
+
+def test_les_commandes_citees_sur_le_site_sont_valides_pour_la_ligne_de_commande():
+    from html.parser import HTMLParser
+
+    class Texte(HTMLParser):
+        def __init__(self):
+            super().__init__()
+            self.morceaux = []
+
+        def handle_data(self, data):
+            self.morceaux.append(data)
+
+    parseur = cli.construire_parseur()
+    site = RACINE / "site"
+    trouvees = 0
+    for nom in ("index.html", "en/index.html"):
+        extracteur = Texte()
+        extracteur.feed((site / nom).read_text(encoding="utf-8"))
+        texte = "".join(extracteur.morceaux)
+        for ligne in re.findall(r"python -m fuitometre ([a-z]+[^\n$]*)", texte):
+            parseur.parse_args(ligne.split())     # SystemExit if the command or an option no longer exists
+            trouvees += 1
+        assert "pip install fuitometre" in texte, nom
+        assert "https://github.com/dkd82/fuitometre" in (site / nom).read_text(encoding="utf-8")
+    assert trouvees >= 10
