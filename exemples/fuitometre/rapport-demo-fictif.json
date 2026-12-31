@@ -167,7 +167,7 @@
     "taux_texte_conserve_pourcent": 100.0
   },
   "tracabilite": {
-    "version_outil": "0.2.0",
+    "version_outil": "0.2.1",
     "empreinte_algorithme": "SHA-256",
     "empreinte_jeu_mesure": "d5d28aef604d379f089cfe3a3bfd5cd6ee841a76a6158c089f9207d9c0aa7d46"
   },

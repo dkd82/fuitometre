@@ -16,7 +16,7 @@ import hashlib
 import html
 import json
 from collections import Counter
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 
 from sas.banc import MOTS_MIN_CONSERVATION, SEUIL_CONSERVATION, evalue, wilson
@@ -705,6 +705,35 @@ p{{margin:9px 0}}code{{background:#e8efec;border-radius:4px;padding:1px 5px;font
 </main></body></html>"""
 
 
+def archiver_ancien_rapport(chemin_html: Path) -> list[str]:
+    """Rename the report files left by an earlier run, so they cannot pass for the new result.
+
+    Each file of the report (HTML, JSON, PDF, DPIA annex) gets ``-ANCIEN-<date and time of the file>``
+    before its extension.
+
+    Arguments:
+        chemin_html: Path of the HTML report that was about to be written.
+
+    Returns:
+        The new paths of the renamed files, empty if there was nothing to rename.
+    """
+    archives = []
+    candidats = [chemin_html, chemin_html.with_suffix(".json"), chemin_html.with_suffix(".pdf"),
+                 chemin_html.with_name(chemin_html.stem + "-annexe-dpia.md")]
+    for ancien in candidats:
+        if not ancien.is_file():
+            continue
+        quand = datetime.fromtimestamp(ancien.stat().st_mtime).strftime("%Y%m%d-%H%M%S")
+        cible = ancien.with_name(f"{ancien.stem}-ANCIEN-{quand}{ancien.suffix}")
+        numero = 1
+        while cible.exists():
+            numero += 1
+            cible = ancien.with_name(f"{ancien.stem}-ANCIEN-{quand}-{numero}{ancien.suffix}")
+        ancien.rename(cible)
+        archives.append(str(cible))
+    return archives
+
+
 def generer_rapport(
     espace: str | Path,
     sortie: str | Path | None = None,
@@ -735,12 +764,14 @@ def generer_rapport(
 
     Raises:
         PdfIndisponible: If a PDF is requested and ``reportlab`` is not installed.
+        Exception: Any refusal of the measurement. The report files of an earlier run are then
+            renamed with their date (see :func:`archiver_ancien_rapport`), and the exception
+            carries their new paths in ``archives``.
     """
     if pdf:
         from .rapport_pdf import verifier_disponible
 
         verifier_disponible()
-    stats = construire_statistiques(espace, pack=pack, partiel=partiel, fictif=fictif, connecteur=connecteur, reference=reference)
     if sortie is None:
         chemin_html = dossier_rapports(espace) / FICHIER_RAPPORT
     else:
@@ -749,6 +780,11 @@ def generer_rapport(
             chemin_html = (Path.cwd() / chemin_html).resolve()
         if chemin_html.suffix.lower() not in (".html", ".htm"):
             chemin_html = chemin_html.with_suffix(".html")
+    try:
+        stats = construire_statistiques(espace, pack=pack, partiel=partiel, fictif=fictif, connecteur=connecteur, reference=reference)
+    except Exception as refus:
+        refus.archives = archiver_ancien_rapport(chemin_html)
+        raise
     chemin_json = chemin_html.with_suffix(".json")
     _ecrire_texte(chemin_html, rendre_rapport_html(stats))
     _ecrire_texte(chemin_json, json.dumps(stats, ensure_ascii=False, indent=2) + "\n")

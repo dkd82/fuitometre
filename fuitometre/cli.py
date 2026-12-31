@@ -275,6 +275,20 @@ def _connecteur(o):
     return creer_connecteur(o.connecteur, delai=o.delai)
 
 
+def _signaler_archives(erreur: Exception) -> None:
+    """Say that the report of an earlier run was renamed because this run was refused."""
+    archives = getattr(erreur, "archives", [])
+    if not archives:
+        return
+    print(
+        "L'ancien rapport a été renommé : il ne correspond plus à l'état actuel de l'espace et ne doit pas être "
+        "présenté comme le résultat de cette mesure.",
+        file=sys.stderr,
+    )
+    for chemin in archives:
+        print(f"  {chemin}", file=sys.stderr)
+
+
 def _commande_rapport(o) -> int:
     """Run ``rapport`` and summarize the computed leak rate."""
     try:
@@ -284,6 +298,7 @@ def _commande_rapport(o) -> int:
         )
     except ExportIncomplet as e:
         print(f"Rapport refusé : {e}", file=sys.stderr)
+        _signaler_archives(e)
         print(
             f"Terminez la relecture, ou assumez un rapport partiel avec --partiel : "
             f"python -m fuitometre annoter --espace {o.espace}",
@@ -292,9 +307,11 @@ def _commande_rapport(o) -> int:
         return 2
     except AucunDocumentImportable as e:
         print(f"Rapport refusé : {e}", file=sys.stderr)
+        _signaler_archives(e)
         return 2
     except (PdfIndisponible, ErreurConnecteur) as e:
         print(f"Rapport refusé : {e}", file=sys.stderr)
+        _signaler_archives(e)
         return 2
     stats = resultat["statistiques"]
     t = stats["taux_fuite"]
