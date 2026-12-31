@@ -215,7 +215,7 @@ def _commande_annoter(o) -> int:
         )
     if o.annotateur:
         print(f"Annotateur : {o.annotateur}")
-    print(f"Page locale d'annotation : http://127.0.0.1:{o.port}/")
+    print("Page locale d'annotation, réservée à cette machine.")
     print("Tout reste sur cette machine. Ctrl+C pour arrêter le serveur local.")
     lancer_annotation(o.espace, port=o.port, ouvrir=o.ouvrir, hote=o.hote, annotateur=o.annotateur)
     return 0

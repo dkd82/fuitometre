@@ -21,9 +21,20 @@ const etat = {
   enregistrement: false,
 };
 
+/** Token given in the address by the launch command: kept for this tab, removed from the address bar. */
+const jeton = (() => {
+  const dansAdresse = new URLSearchParams(location.hash.slice(1)).get("jeton");
+  if (dansAdresse) {
+    sessionStorage.setItem("fuitometre-jeton", dansAdresse);
+    history.replaceState(null, "", location.pathname + location.search);
+  }
+  return sessionStorage.getItem("fuitometre-jeton") || "";
+})();
+
 /** Calls a local JSON route and surfaces the server's error message. */
 async function appelJson(url, options) {
-  const reponse = await fetch(url, options);
+  const entetes = Object.assign({}, options && options.headers, { "X-Fuitometre-Jeton": jeton });
+  const reponse = await fetch(url, Object.assign({}, options, { headers: entetes }));
   let corps = null;
   try {
     corps = await reponse.json();

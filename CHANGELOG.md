@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- The annotation server refuses any `Host` other than the loopback address with the right port, refuses foreign `Origin`s, and requires a random per-launch token (`#jeton=` in the printed address) on every API route.
+
 ## [0.1.2] - 2026-12-31
 
 ### Changed

@@ -138,10 +138,16 @@ def test_eml_html_et_pdf_sans_texte(tmp_path):
     assert scan.pages == 1
 
 
+def _client(espace, **options):
+    """Test client that behaves like the browser: loopback host, same port, token in the header."""
+    app = creer_app(espace, **options)
+    return TestClient(app, base_url="http://127.0.0.1:8765", headers={"X-Fuitometre-Jeton": app.state.jeton})
+
+
 def test_page_locale_annotation_ajout_retrait_et_relu(tmp_path):
     espace = tmp_path / "espace"
     importer_dossier(EXEMPLES, espace)
-    client = TestClient(creer_app(espace))
+    client = _client(espace)
 
     page = client.get("/")
     assert page.status_code == 200
@@ -771,13 +777,13 @@ def test_accord_entre_annotateurs_dans_cli_et_rapport(tmp_path, capsys):
 
 def test_page_locale_enregistre_pour_un_annotateur(tmp_path):
     espace = _espace_demo(tmp_path)
-    client = TestClient(creer_app(espace, annotateur="marie"))
+    client = _client(espace, annotateur="marie")
     assert client.get("/api/etat").json()["annotateur"] == "marie"
     doc = client.get("/api/documents/doc-0001").json()
     assert doc["relu"] is False and doc["entites"] == doc["propositions"]
     assert client.put("/api/documents/doc-0001", json={"entites": [], "relu": True}).status_code == 200
     assert client.get("/api/documents/doc-0001").json()["relu"] is True
-    defaut = TestClient(creer_app(espace))
+    defaut = _client(espace)
     assert defaut.get("/api/documents/doc-0001").json()["entites"] != []   # the default annotator is untouched
 
 
@@ -1067,3 +1073,61 @@ def test_masquages_inutiles_des_outils_externes_dans_le_rapport(tmp_path):
     ind = stats["indicateurs"]
     assert ind["mots_non_annotes"] - ind["mots_non_annotes_conserves"] == 1
     assert 0 < ind["taux_texte_conserve_pourcent"] < 100
+
+
+def test_serveur_d_annotation_refuse_hote_origine_et_requete_sans_jeton(tmp_path):
+    espace = _espace_demo(tmp_path)
+    app = creer_app(espace, port=8765)
+    jeton = app.state.jeton
+    assert len(jeton) >= 32 and creer_app(espace).state.jeton != jeton   # random, new at each launch
+    bon = {"Host": "127.0.0.1:8765"}
+    client = TestClient(app, base_url="http://127.0.0.1:8765")
+
+    # Host: only the loopback names with the right port (blocks DNS rebinding).
+    for hote in ("evil.example:8765", "127.0.0.1:9999", "127.0.0.1", "192.168.1.5:8765", "localhost.evil.example:8765"):
+        for chemin in ("/", "/api/etat", "/static/annotateur.js"):
+            reponse = client.get(chemin, headers={"Host": hote, "X-Fuitometre-Jeton": jeton})
+            assert reponse.status_code == 403, (hote, chemin)
+    for hote in ("127.0.0.1:8765", "localhost:8765", "[::1]:8765"):
+        assert client.get("/", headers={"Host": hote}).status_code == 200
+
+    # Token: required by every API route, never by the page itself.
+    assert client.get("/", headers=bon).status_code == 200
+    for methode, chemin in (("get", "/api/sante"), ("get", "/api/etat"), ("get", "/api/documents"),
+                            ("get", "/api/documents/doc-0001"), ("put", "/api/documents/doc-0001")):
+        for entetes in (bon, {**bon, "X-Fuitometre-Jeton": "mauvais"}):
+            assert getattr(client, methode)(chemin, headers=entetes).status_code == 401, (chemin, entetes)
+    assert client.get("/api/etat", headers={**bon, "X-Fuitometre-Jeton": jeton}).status_code == 200
+
+    # Origin: a foreign origin is refused even with the token (cross-site request).
+    ok = {**bon, "X-Fuitometre-Jeton": jeton}
+    corps = {"entites": [], "relu": True}
+    assert client.put("/api/documents/doc-0001", json=corps, headers={**ok, "Origin": "https://evil.example"}).status_code == 403
+    assert client.put("/api/documents/doc-0001", json=corps, headers={**ok, "Origin": "null"}).status_code == 403
+    assert client.put("/api/documents/doc-0001", json=corps, headers={**ok, "Origin": "http://127.0.0.1:8765"}).status_code == 200
+
+
+def test_lancement_donne_une_adresse_avec_jeton_et_garde_les_controles_avec_docker(tmp_path, monkeypatch, capsys):
+    import uvicorn
+
+    espace = _espace_demo(tmp_path)
+    lances = []
+    monkeypatch.setattr(uvicorn, "run", lambda app, **kw: lances.append((app, kw)))
+    ouverts = []
+    monkeypatch.setattr("webbrowser.open", lambda url: ouverts.append(url))
+    from fuitometre.web import lancer_annotation
+
+    lancer_annotation(espace, port=8765, hote="0.0.0.0")
+    app, options = lances[0]
+    assert options["host"] == "0.0.0.0"
+    adresse = [ligne for ligne in capsys.readouterr().out.splitlines() if "#jeton=" in ligne]
+    assert adresse and f"#jeton={app.state.jeton}" in adresse[0] and "http://127.0.0.1:8765/" in adresse[0]
+    # Inside a container the controls stay on: a request addressed to another name is refused.
+    client = TestClient(app, base_url="http://127.0.0.1:8765")
+    assert client.get("/api/etat", headers={"Host": "172.17.0.2:8765", "X-Fuitometre-Jeton": app.state.jeton}).status_code == 403
+    assert client.get("/api/etat", headers={"X-Fuitometre-Jeton": app.state.jeton}).status_code == 200
+
+
+def test_la_page_d_annotation_envoie_le_jeton():
+    js = (RACINE / "fuitometre" / "static" / "annotateur.js").read_text(encoding="utf-8")
+    assert "X-Fuitometre-Jeton" in js and "location.hash" in js and "replaceState" in js

@@ -70,3 +70,9 @@ fuitometre rapport --espace ./espace --reference union
 - **Reference**: with several annotators, `rapport` and `exporter` refuse to guess. `--reference NAME` uses one person's annotations. `union` counts any data marked by either person, which gives a more cautious (higher) leak rate. `intersection` keeps only what everyone marked, which can underestimate leaks. A document is counted only when every annotator involved has confirmed it.
 - **Kappa**: Cohen's kappa is computed word by word, each word being labelled with the type of the entity covering it or "not annotated". The report reads it on the Landis and Koch scale (below 0.20 weak, up to 0.40 fair, 0.60 moderate, 0.80 substantial, above that almost perfect) and adds a limit when it is below 0.60. The F1 compares entities, with exact boundaries and with any overlap.
 - **What the report shows**: counts and rates only, never a value, a document identifier or the annotators' corrections.
+
+## Local server protection
+
+`annoter` prints an address of the form `http://127.0.0.1:8765/#jeton=...`. Open that exact address: the token is random, valid for this launch only, kept by the browser tab and removed from the address bar. Without it every API route answers 401. The server also refuses any `Host` other than `127.0.0.1`, `localhost` or `[::1]` with the right port, and any foreign `Origin`, so another web page or machine cannot read or change your annotations.
+
+With Docker (`--hote 0.0.0.0`), publish the same port number on the host loopback (`-p 127.0.0.1:8765:8765`): a different host port is refused by the `Host` check. The address with the token is printed in the container output.
