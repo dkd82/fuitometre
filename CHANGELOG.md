@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
+- Workspace folders are created with mode 700 and the files written with mode 600 on Linux and macOS (on Windows they inherit the permissions of the parent folder, so keep the workspace under your own profile).
+- `importer` and `annoter` warn when the workspace is in a OneDrive, Dropbox, iCloud, Google Drive or similar synchronized folder; `purger` states that it removes neither backups nor synchronized copies.
 - The annotation server refuses any `Host` other than the loopback address with the right port, refuses foreign `Origin`s, and requires a random per-launch token (`#jeton=` in the printed address) on every API route.
 
 ## [0.1.2] - 2026-12-31

@@ -134,20 +134,65 @@ def _lire_json(chemin: Path):
     return json.loads(chemin.read_text(encoding="utf-8"))
 
 
+def creer_dossier_prive(dossier: Path) -> None:
+    """Create a folder and its missing parents readable by the owner only (mode 700).
+
+    Folders that already exist are left as they are. On Windows the folder inherits
+    the permissions of its parent, so keep the workspace under your own profile.
+    """
+    manquants = []
+    courant = dossier
+    while not courant.exists():
+        manquants.append(courant)
+        courant = courant.parent
+    for chemin in reversed(manquants):
+        chemin.mkdir(exist_ok=True)
+        if os.name != "nt":
+            chemin.chmod(0o700)
+
+
+def proteger_fichier(chemin: Path) -> None:
+    """Make a file readable and writable by its owner only (mode 600), except on Windows."""
+    if os.name != "nt":
+        chemin.chmod(0o600)
+
+
 def _ecrire_json(chemin: Path, donnees) -> None:
     """Write a UTF-8 JSON atomically by replacing the file in a single step."""
-    chemin.parent.mkdir(parents=True, exist_ok=True)
-    temporaire = chemin.with_name(f".{chemin.name}.{uuid.uuid4().hex}.tmp")
-    temporaire.write_text(json.dumps(donnees, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    os.replace(temporaire, chemin)
+    _ecrire_texte(chemin, json.dumps(donnees, ensure_ascii=False, indent=2) + "\n")
 
 
 def _ecrire_texte(chemin: Path, texte: str) -> None:
-    """Write a UTF-8 text file atomically."""
-    chemin.parent.mkdir(parents=True, exist_ok=True)
+    """Write a UTF-8 text file atomically, readable by its owner only."""
+    creer_dossier_prive(chemin.parent)
     temporaire = chemin.with_name(f".{chemin.name}.{uuid.uuid4().hex}.tmp")
     temporaire.write_text(texte, encoding="utf-8")
+    proteger_fichier(temporaire)
     os.replace(temporaire, chemin)
+
+
+SYNCHRONISES = ("onedrive", "dropbox", "icloud", "google drive", "googledrive", "nextcloud", "pcloud", "sync.com",
+                "mobile documents", "cloudstorage", "box sync", "tresorit", "owncloud")
+
+
+def avertissement_synchronisation(espace: str | Path) -> str | None:
+    """Warn when the workspace sits in a folder that a cloud service synchronizes.
+
+    The check is on the names of the folders of the path (OneDrive, Dropbox, iCloud,
+    Google Drive, Nextcloud...). It cannot see a synchronization set up under another name.
+
+    Returns:
+        A sentence for the user, or ``None`` when no synchronized folder is recognized.
+    """
+    parties = [p.casefold() for p in Path(str(espace).replace("\\", "/")).expanduser().parts]
+    for partie in parties:
+        if any(partie.startswith(nom) for nom in SYNCHRONISES):
+            return (
+                "ATTENTION : cet espace de travail est dans un dossier synchronisé (OneDrive, Dropbox, iCloud, Google "
+                "Drive ou équivalent). Vos documents et annotations y seraient copiés vers un service distant et "
+                "dans ses sauvegardes, hors du contrôle de Fuitomètre. Choisissez un dossier local non synchronisé."
+            )
+    return None
 
 
 def lire_manifeste(espace: str | Path, exiger: bool = True) -> dict:
@@ -392,7 +437,7 @@ def importer_dossier(
     if donnees.exists():
         shutil.rmtree(donnees)
     for sous in (SOUS_DOCUMENTS, SOUS_ANNOTATIONS, SOUS_EXPORT):
-        (donnees / sous).mkdir(parents=True, exist_ok=True)
+        creer_dossier_prive(donnees / sous)
 
     if detecteur is None:
         detecteur = Detecteur(pack)

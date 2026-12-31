@@ -14,6 +14,8 @@ from __future__ import annotations
 from pathlib import Path
 from xml.sax.saxutils import escape
 
+from .espace import creer_dossier_prive, proteger_fichier
+
 
 class PdfIndisponible(RuntimeError):
     """Raised when the optional ``reportlab`` dependency is not installed."""
@@ -232,10 +234,11 @@ def ecrire_rapport_pdf(stats: dict, chemin: str | Path) -> str:
     el.append(KeepTogether([Paragraph("Validation", st["h2"]), signatures]))
 
     destination = Path(chemin)
-    destination.parent.mkdir(parents=True, exist_ok=True)
+    creer_dossier_prive(destination.parent)
     SimpleDocTemplate(
         str(destination), pagesize=A4, leftMargin=18 * mm, rightMargin=18 * mm,
         topMargin=16 * mm, bottomMargin=18 * mm,
         title=stats["titre"], author="Fuitomètre", subject=stats["sous_titre"],
     ).build(el, onFirstPage=pied, onLaterPages=pied)
+    proteger_fichier(destination)
     return str(destination)

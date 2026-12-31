@@ -12,7 +12,6 @@ Example:
 from __future__ import annotations
 
 import argparse
-import json
 import sys
 from collections import Counter
 from pathlib import Path
@@ -27,7 +26,9 @@ from .espace import (
     ErreurMesure,
     EspaceOccupe,
     ExportIncomplet,
+    _ecrire_json,
     annotateurs_actifs,
+    avertissement_synchronisation,
     exporter_jsonl,
     importer_dossier,
     lire_manifeste,
@@ -182,8 +183,16 @@ def _imprimer_import(manifeste: dict, espace: str) -> None:
         print("Aucun document texte n'a pu être importé. Corrigez les points ci-dessus puis relancez l'import.")
 
 
+def _avertir_synchronisation(espace) -> None:
+    """Print a warning when the workspace is in a folder synchronized with a cloud service."""
+    message = avertissement_synchronisation(espace)
+    if message:
+        print(message, file=sys.stderr)
+
+
 def _commande_importer(o) -> int:
     """Run ``importer`` and return 0 if at least one document was imported."""
+    _avertir_synchronisation(o.espace)
     try:
         if o.ocr:
             verifier_ocr()
@@ -207,6 +216,7 @@ def _commande_annoter(o) -> int:
     from .web import lancer_annotation
 
     lire_manifeste(o.espace)
+    _avertir_synchronisation(o.espace)
     if o.hote not in ("127.0.0.1", "localhost", "::1"):
         print(
             f"ATTENTION : écoute sur {o.hote}. N'utilisez cette option que dans un conteneur dont le port "
@@ -317,8 +327,7 @@ def _commande_accord(o) -> int:
               f"F1 {pc(t['f1_recouvrement'])}")
     if o.sortie:
         chemin = Path(o.sortie).expanduser()
-        chemin.parent.mkdir(parents=True, exist_ok=True)
-        chemin.write_text(json.dumps(resultat, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        _ecrire_json(chemin, resultat)
         print(f"Accord JSON : {chemin}")
     return 0
 
@@ -333,8 +342,7 @@ def _commande_comparer(o) -> int:
     print(rendre_texte(resultat))
     if o.sortie:
         chemin = Path(o.sortie).expanduser()
-        chemin.parent.mkdir(parents=True, exist_ok=True)
-        chemin.write_text(json.dumps(resultat, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        _ecrire_json(chemin, resultat)
         print(f"Comparaison JSON : {chemin}")
     return 0
 
@@ -385,8 +393,10 @@ def _commande_purger(o) -> int:
         print("Rapports agrégés conservés (aucune valeur réelle) : " + ", ".join(resultat["rapports_conserves"]))
     if resultat["reste"]:
         print("Éléments restants dans l'espace : " + ", ".join(resultat["reste"]))
-    if not o.tout:
-        print("Les exports enregistrés hors de l'espace de travail doivent être supprimés séparément.")
+    print(
+        "La purge ne supprime ni les sauvegardes de cette machine, ni les copies synchronisées (OneDrive, Dropbox, "
+        "iCloud...), ni les exports enregistrés hors de l'espace de travail : supprimez-les séparément."
+    )
     return 0
 
 

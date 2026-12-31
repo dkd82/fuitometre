@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -1131,3 +1132,42 @@ def test_lancement_donne_une_adresse_avec_jeton_et_garde_les_controles_avec_dock
 def test_la_page_d_annotation_envoie_le_jeton():
     js = (RACINE / "fuitometre" / "static" / "annotateur.js").read_text(encoding="utf-8")
     assert "X-Fuitometre-Jeton" in js and "location.hash" in js and "replaceState" in js
+
+
+@pytest.mark.skipif(os.name == "nt", reason="les droits POSIX n'existent pas sous Windows")
+def test_dossiers_en_700_et_fichiers_en_600(tmp_path):
+    import stat
+
+    espace = tmp_path / "parent" / "espace"
+    from fuitometre.demo import executer_demo
+
+    executer_demo(espace)
+    generer_rapport(espace, pdf=True, dpia=True, fictif=True)
+    exporter_jsonl(espace)
+    trouves = list(espace.rglob("*"))
+    assert len(trouves) > 10
+    for chemin in [espace, *trouves]:
+        mode = stat.S_IMODE(chemin.stat().st_mode)
+        assert mode == (0o700 if chemin.is_dir() else 0o600), (chemin.relative_to(tmp_path), oct(mode))
+
+
+def test_avertissement_dossier_synchronise_et_rappel_de_purge(tmp_path, capsys):
+    from fuitometre.espace import avertissement_synchronisation
+
+    for chemin in ("/home/u/OneDrive - Société/espace", "C:/Users/u/Dropbox/espace", "/Users/u/Library/Mobile Documents/com~apple~CloudDocs/e",
+                   "/Users/u/Library/CloudStorage/GoogleDrive-x/e", "/home/u/iCloud Drive/e", "/home/u/Nextcloud/e"):
+        assert avertissement_synchronisation(chemin), chemin
+    for chemin in ("/home/u/dev/espace", "/tmp/espace", "/home/u/boxes/espace"):
+        assert avertissement_synchronisation(chemin) is None, chemin
+
+    source = tmp_path / "src"
+    source.mkdir()
+    (source / "a.txt").write_text("Bonjour Marie Dupont.", encoding="utf-8")
+    espace = tmp_path / "Dropbox" / "espace"
+    capsys.readouterr()
+    assert cli.main(["importer", "--source", str(source), "--espace", str(espace)]) == 0
+    sortie = capsys.readouterr()
+    assert "synchronis" in sortie.err and "Dropbox" in sortie.err
+
+    assert cli.main(["purger", "--espace", str(espace), "--oui"]) == 0
+    assert "sauvegardes" in capsys.readouterr().out
