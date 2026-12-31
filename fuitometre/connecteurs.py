@@ -28,7 +28,7 @@ from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from sas.banc import mots, mots_ideaux, oublis
+from sas.banc import analyse_sortie
 
 DELAI_DEFAUT = 60.0
 
@@ -37,6 +37,14 @@ class ErreurConnecteur(RuntimeError):
     """Raised when a connector cannot be created or fails on a document.
 
     Messages never contain document text, since they may be printed or logged.
+    """
+
+
+class MesureInvalide(ErreurConnecteur):
+    """Raised when the output of a tool is not the masked text of its input.
+
+    An empty output, an error message or an unrelated text would otherwise read as
+    "no leak". No rate is drawn from it.
     """
 
 
@@ -157,21 +165,25 @@ def evalue_connecteur(docs: list[dict], connecteur: Connecteur) -> dict:
     """
     total, rates, fuites = Counter(), Counter(), []
     formats, touches = Counter(), Counter()
+    invalides, non_annotes, conserves = [], 0, 0
     for doc in docs:
         texte, ents = doc["texte"], sorted(doc["entites"], key=lambda e: e["debut"])
         formats[doc.get("format", "")] += 1
         for e in ents:
             total[e["type"]] += 1
-        sortie = connecteur.masque(texte)
-        restes = mots(sortie) - mots_ideaux(texte, ents)
-        perdues, _ = oublis(texte, ents, restes)
-        for typ, _valeur in perdues:
+        analyse = analyse_sortie(texte, ents, connecteur.masque(texte))
+        if not analyse["valide"]:
+            invalides.append(doc["id"])
+            continue
+        non_annotes += analyse["non_annotes"]
+        conserves += analyse["conserves"]
+        for typ, _valeur in analyse["fuites"]:
             rates[typ] += 1
-        if perdues:
-            fuites.append((doc["id"], perdues))
+        if analyse["fuites"]:
+            fuites.append((doc["id"], analyse["fuites"]))
             touches[doc.get("format", "")] += 1
     return {
         "docs": len(docs), "fuites": fuites, "total": total, "rates": rates, "exacts": 0, "bloques": 0,
         "trop": 0, "formats": formats, "signales": 0, "alertes": 0, "mots_doute": 0, "touches": touches,
-        "jetons": 0, "ms": 0,
+        "jetons": 0, "ms": 0, "invalides": invalides, "mots_non_annotes": non_annotes, "mots_conserves": conserves,
     }

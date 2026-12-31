@@ -155,10 +155,13 @@
     "taux_restauration_exacte_pourcent": 100.0,
     "documents_bloques": 0,
     "documents_avec_alerte": 2,
-    "documents_fuites_signalees": 0
+    "documents_fuites_signalees": 0,
+    "mots_non_annotes": 115,
+    "mots_non_annotes_conserves": 115,
+    "taux_texte_conserve_pourcent": 100.0
   },
   "tracabilite": {
-    "version_outil": "0.1.1",
+    "version_outil": "0.1.2",
     "empreinte_algorithme": "SHA-256",
     "empreinte_jeu_mesure": "d5d28aef604d379f089cfe3a3bfd5cd6ee841a76a6158c089f9207d9c0aa7d46"
   },

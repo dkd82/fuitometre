@@ -18,7 +18,9 @@ import json
 import re
 import statistics
 import time
+import unicodedata
 from collections import Counter, defaultdict
+from difflib import SequenceMatcher
 from datetime import date
 from pathlib import Path
 
@@ -27,6 +29,97 @@ from .detection import Detecteur
 from .jeu import genere
 
 PARTICULES = {"des", "les", "rue", "place", "avenue", "chemin", "allée", "bis"}
+# Below this share of the unannotated words kept, the output is not the masked text of the input.
+SEUIL_CONSERVATION = 0.5
+# Fewer unannotated words than this: the share kept says nothing.
+MOTS_MIN_CONSERVATION = 10
+LONGUEUR_MIN_COMPACT = 5
+
+
+def plier(s: str) -> str:
+    """Form compared by the leak rule: Unicode-normalized, without case or accents."""
+    s = unicodedata.normalize("NFKC", s).casefold()
+    return "".join(c for c in unicodedata.normalize("NFD", s) if not unicodedata.combining(c))
+
+
+def _jetons(texte: str) -> list[tuple[str, int, int]]:
+    """Words of a text with their folded form and their position."""
+    return [(plier(m.group()), m.start(), m.end()) for m in re.finditer(r"\w+", texte)]
+
+
+def _compact(s: str) -> str:
+    """Letters and digits only, folded: ignores spaces, punctuation and line breaks."""
+    return "".join(c for c in plier(s) if c.isalnum() or c == "\x00")
+
+
+def analyse_sortie(texte: str, entites: list[dict], sortie: str) -> dict:
+    """Compare the output of a masking tool with the text and the annotated entities.
+
+    The words of the output are aligned with those of the original, so that a word
+    only counts as a leak when it stays at the place of an annotated value. Case,
+    accents, Unicode form, spacing and punctuation are ignored. A value written
+    differently (``06 12 34 56 78`` kept as ``0612345678``, a name split over two
+    lines) is also found by comparing the letters and digits alone.
+
+    Arguments:
+        texte: Original text.
+        entites: Annotated entities ``{"type", "debut", "fin"}``.
+        sortie: Text produced by the masking tool.
+
+    Returns:
+        ``valide`` (False when the output is empty or has nothing to do with the
+        input, so no rate can be drawn from it), ``fuites`` (forgotten
+        ``(type, value)`` pairs), ``mots`` (forgotten words), and the counters
+        ``non_annotes`` and ``conserves`` of the unannotated words and of those that
+        reached the output.
+    """
+    ents = sorted(entites, key=lambda e: e["debut"])
+    resultat = {"valide": True, "fuites": [], "mots": set(), "non_annotes": 0, "conserves": 0}
+    if texte.strip() and not sortie.strip():
+        return {**resultat, "valide": False}
+    orig = _jetons(texte)
+    sortants = [j[0] for j in _jetons(sortie)]
+    apparies: set[int] = set()
+    for a, _, n in SequenceMatcher(None, [j[0] for j in orig], sortants, autojunk=False).get_matching_blocks():
+        apparies.update(range(a, a + n))
+    qui, j = [None] * len(orig), 0
+    for i, (_, d, f) in enumerate(orig):
+        while j < len(ents) and ents[j]["fin"] <= d:
+            j += 1
+        if j < len(ents) and ents[j]["debut"] < f and d < ents[j]["fin"]:
+            qui[i] = j
+    libres = [i for i, e in enumerate(qui) if e is None]
+    resultat["non_annotes"] = len(libres)
+    resultat["conserves"] = sum(i in apparies for i in libres)
+    if len(libres) >= MOTS_MIN_CONSERVATION and resultat["conserves"] / len(libres) < SEUIL_CONSERVATION:
+        return {**resultat, "valide": False}
+    perdue = [False] * len(ents)
+    particules = {plier(p) for p in PARTICULES}  # same exclusions as before: "du" or "dos" left in clear count
+    for i, e in enumerate(qui):
+        if e is not None and i in apparies and len(orig[i][0]) >= 2 and orig[i][0] not in particules:
+            perdue[e] = True
+            resultat["mots"].add(orig[i][0])
+    # Values written differently, or split: letters and digits only.
+    idee, pos = "", 0
+    for e in ents:
+        idee += texte[pos:e["debut"]] + "\x00"
+        pos = e["fin"]
+    idee = _compact(idee + texte[pos:])
+    sortie_compacte = _compact(sortie)
+    par_valeur: dict[str, list[int]] = defaultdict(list)
+    for k, e in enumerate(ents):
+        brut = texte[e["debut"]:e["fin"]]
+        valeur = _compact(brut)
+        if len(valeur) >= LONGUEUR_MIN_COMPACT and (len(_jetons(brut)) > 1 or any(c.isdigit() for c in valeur)):
+            par_valeur[valeur].append(k)
+    for valeur, indices in par_valeur.items():
+        reste = sortie_compacte.count(valeur) - idee.count(valeur) - sum(perdue[k] for k in indices)
+        for k in indices:
+            if reste > 0 and not perdue[k]:
+                perdue[k] = True
+                reste -= 1
+    resultat["fuites"] = [(e["type"], texte[e["debut"]:e["fin"]]) for k, e in enumerate(ents) if perdue[k]]
+    return resultat
 
 
 def mots(s: str) -> Counter:
@@ -87,10 +180,9 @@ def evalue(docs: list[dict], det: Detecteur) -> dict:
     exacts = bloques = trop = jetons = 0
     formats, touches = Counter(), Counter()
     signales = alertes = mots_doute = 0
+    invalides, non_annotes, conserves = [], 0, 0
     for doc in docs:
         t, ents = doc["texte"], sorted(doc["entites"], key=lambda e: e["debut"])
-        # Ideal text: all annotated data removed.
-        ideal = mots_ideaux(t, ents)
         coffre, debut = Coffre(det), time.perf_counter()
         formats[doc.get("format", "")] += 1
         for e in ents:
@@ -102,12 +194,17 @@ def evalue(docs: list[dict], det: Detecteur) -> dict:
             continue
         temps.append((time.perf_counter() - debut) * 1000)
         exacts += coffre.restaure(sortie) == t
-        reste = mots(JETON.sub(" ", sortie)) - ideal  # extra words present = fragments of data
+        analyse = analyse_sortie(t, ents, sortie)
+        if not analyse["valide"]:
+            invalides.append(doc["id"])  # no rate can be drawn from an output that is not the masked text
+            continue
+        non_annotes += analyse["non_annotes"]
+        conserves += analyse["conserves"]
         doutes = {d.casefold() for d in det.doutes(sortie)}
-        perdues, restants = oublis(t, ents, reste)
+        perdues, restants = analyse["fuites"], analyse["mots"]
         for typ, _ in perdues:
             rates[typ] += 1
-        vus = {w for d in doutes for w in re.findall(r"\w{2,}", d)}
+        vus = {plier(w) for d in doutes for w in re.findall(r"\w{2,}", d)}
         alertes += bool(doutes)
         mots_doute += len(doutes)
         if perdues:
@@ -119,7 +216,8 @@ def evalue(docs: list[dict], det: Detecteur) -> dict:
             places = [(m.start(), m.end()) for m in re.finditer(re.escape(v), t)]
             trop += not any(a < e["fin"] and e["debut"] < b for a, b in places for e in ents)
     return {"docs": len(docs), "fuites": fuites, "total": total, "rates": rates, "exacts": exacts, "bloques": bloques,
-            "trop": trop, "formats": formats, "signales": signales, "alertes": alertes, "mots_doute": mots_doute, "touches": touches, "jetons": jetons, "ms": statistics.median(temps) if temps else 0}
+            "trop": trop, "formats": formats, "signales": signales, "alertes": alertes, "mots_doute": mots_doute, "touches": touches, "jetons": jetons, "ms": statistics.median(temps) if temps else 0,
+            "invalides": invalides, "mots_non_annotes": non_annotes, "mots_conserves": conserves}
 
 
 def wilson(k: int, n: int) -> tuple[float, float]:

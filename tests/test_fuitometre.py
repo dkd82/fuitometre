@@ -667,9 +667,10 @@ def test_connecteur_commande_mesure_un_outil_externe(tmp_path, capsys):
     par_type = {t["type"]: t for t in stats["par_type"]}
     assert par_type["EMAIL"]["non_masquees"] == 0          # the naive tool masks e-mail addresses
     assert par_type["PERSONNE"]["non_masquees"] > 0        # and nothing else
-    assert "masquages_inutiles" not in stats["indicateurs"]
+    assert "masquages_inutiles" not in stats["indicateurs"] and "jetons_produits" not in stats["indicateurs"]
     html_rapport = (espace / "rapports" / "rapport-fuitometre.html").read_text(encoding="utf-8")
-    assert "Masquages inutiles" not in html_rapport and "outil externe" in html_rapport
+    assert "outil externe" in html_rapport and "Restaurations exactes" not in html_rapport
+    assert "mots non annotés modifiés ou supprimés" in html_rapport
 
 
 def test_connecteur_python_et_erreurs(tmp_path, monkeypatch, capsys):
@@ -958,3 +959,111 @@ def test_les_titres_des_cartes_du_site_ont_un_style():
     for nom in ("benchmark.html", "en/benchmark.html"):
         page = (RACINE / "site" / nom).read_text(encoding="utf-8")
         assert 'class="chiffre"' in page and "numero-carte" not in page, nom
+
+
+def _doc(texte, *valeurs, type_="PERSONNE"):
+    entites = []
+    for v in valeurs:
+        d = texte.index(v)
+        entites.append({"type": type_, "debut": d, "fin": d + len(v)})
+    return {"id": "d1", "texte": texte, "format": "txt", "entites": entites}
+
+
+def _mesurer(doc, masque):
+    from fuitometre.connecteurs import Connecteur, evalue_connecteur
+
+    return evalue_connecteur([doc], Connecteur("python", "essai", masque))
+
+
+FOND = "Voici le compte rendu de la réunion du lundi matin au siège."
+
+
+def test_une_sortie_invalide_ne_donne_jamais_zero_fuite():
+    from fuitometre.connecteurs import MesureInvalide
+    from fuitometre.rapport import construire_statistiques
+
+    texte = f"{FOND} Marie Dupont a présenté le budget."
+    doc = _doc(texte, "Marie Dupont")
+    for sortie in ("", "   \n", "Error: model unavailable", "Un tout autre texte sans aucun rapport avec l'entrée de départ."):
+        resultat = _mesurer(doc, lambda _t, s=sortie: s)
+        assert resultat["invalides"] == ["d1"], sortie
+    # Le rapport refuse de produire un taux : pas de "0 % de fuite" trompeur.
+    import tempfile
+    from pathlib import Path
+
+    with tempfile.TemporaryDirectory() as tmp:
+        source = Path(tmp) / "src"
+        source.mkdir()
+        (source / "a.txt").write_text(texte, encoding="utf-8")
+        from fuitometre.espace import enregistrer_annotation
+
+        espace = Path(tmp) / "espace"
+        manifeste = importer_dossier(source, espace)
+        enregistrer_annotation(espace, manifeste["documents"][0]["id"], [{"type": "PERSONNE", "debut": texte.index("Marie"), "fin": texte.index("Marie") + 12}], relu=True)
+        with pytest.raises(MesureInvalide):
+            construire_statistiques(espace, connecteur=Connecteur_vide())
+
+
+def Connecteur_vide():
+    from fuitometre.connecteurs import Connecteur
+
+    return Connecteur("python", "vide", lambda _t: "")
+
+
+def test_la_fuite_est_vue_malgre_casse_accents_espaces_et_unicode():
+    cas = [
+        (f"{FOND} Marie Dupont a présenté le budget.", "Marie Dupont", lambda t: t.replace("Marie Dupont", "MARIE DUPONT")),
+        (f"{FOND} Hélène Léger a présenté le budget.", "Hélène Léger", lambda t: t.replace("Hélène Léger", "Helene Leger")),
+        (f"{FOND} Hélène Léger a présenté le budget.", "Hélène Léger", lambda t: t.replace("Hélène", "He\u0301le\u0300ne")),
+        (f"{FOND} Appelez le 06 12 34 56 78 pour confirmer.", "06 12 34 56 78", lambda t: t.replace("06 12 34 56 78", "0612345678")),
+        (f"{FOND} Virement sur FR76 3000 6000 0112 3456 7890 189 demain.", "FR76 3000 6000 0112 3456 7890 189", lambda t: t.replace("FR76 3000 6000 0112 3456 7890 189", "FR7630006000011234567890189")),
+        (f"{FOND} Marie Dupont a présenté le budget.", "Marie Dupont", lambda t: t.replace("Marie Dupont", "Marie\nDupont")),
+        (f"{FOND} Marie Dupont a présenté le budget.", "Marie Dupont", lambda t: t.replace("Marie Dupont", "Marie-Dup-\nont")),
+    ]
+    for texte, valeur, masque in cas:
+        resultat = _mesurer(_doc(texte, valeur), masque)
+        assert not resultat["invalides"], valeur
+        assert len(resultat["fuites"]) == 1, (valeur, masque(texte))
+
+
+def test_pas_de_fausse_fuite_si_le_mot_existe_ailleurs_non_annote():
+    texte = f"{FOND} Jean Dupont habite à Lyon. La société Dupont Frères est une entreprise voisine."
+    doc = _doc(texte, "Jean Dupont")
+    resultat = _mesurer(doc, lambda t: t.replace("Jean Dupont", "[PERSONNE_1]"))
+    assert not resultat["invalides"] and not resultat["fuites"]
+    # La même valeur annotée deux fois, masquée une seule fois : une seule fuite.
+    texte2 = f"{FOND} Marie Dupont ouvre. Puis Marie Dupont conclut."
+    doc2 = _doc(texte2, "Marie Dupont")
+    doc2["entites"].append({"type": "PERSONNE", "debut": texte2.rindex("Marie Dupont"), "fin": texte2.rindex("Marie Dupont") + 12})
+    resultat2 = _mesurer(doc2, lambda t: t.replace("Marie Dupont", "[P]", 1))
+    assert len(resultat2["fuites"][0][1]) == 1
+
+
+def test_un_outil_qui_remplace_par_de_faux_noms_ne_fuit_pas():
+    texte = f"{FOND} Marie Dupont a présenté le budget à Karim Benali."
+    doc = _doc(texte, "Marie Dupont", "Karim Benali")
+    resultat = _mesurer(doc, lambda t: t.replace("Marie Dupont", "Sophie Martin").replace("Karim Benali", "Paul Durand"))
+    assert not resultat["invalides"] and not resultat["fuites"]
+    # Choix assumé : un faux nom qui reprend un mot réel de la valeur d'origine laisse ce mot lisible, donc compte.
+    resultat = _mesurer(_doc(texte, "Marie Dupont"), lambda t: t.replace("Marie Dupont", "Pierre Marie"))
+    assert len(resultat["fuites"]) == 1
+
+
+def test_masquages_inutiles_des_outils_externes_dans_le_rapport(tmp_path):
+    from fuitometre.connecteurs import Connecteur
+    from fuitometre.espace import enregistrer_annotation
+    from fuitometre.rapport import construire_statistiques
+
+    texte = f"{FOND} Marie Dupont a présenté le budget."
+    source = tmp_path / "src"
+    source.mkdir()
+    (source / "a.txt").write_text(texte, encoding="utf-8")
+    espace = tmp_path / "espace"
+    manifeste = importer_dossier(source, espace)
+    d = texte.index("Marie")
+    enregistrer_annotation(espace, manifeste["documents"][0]["id"], [{"type": "PERSONNE", "debut": d, "fin": d + 12}], relu=True)
+    # L'outil masque aussi le mot "budget", qui n'est pas annoté.
+    stats = construire_statistiques(espace, connecteur=Connecteur("python", "x", lambda t: t.replace("Marie Dupont", "[P]").replace("budget", "[X]")))
+    ind = stats["indicateurs"]
+    assert ind["mots_non_annotes"] - ind["mots_non_annotes_conserves"] == 1
+    assert 0 < ind["taux_texte_conserve_pourcent"] < 100
