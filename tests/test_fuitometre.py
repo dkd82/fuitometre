@@ -1305,3 +1305,9 @@ def test_les_commandes_citees_sur_le_site_sont_valides_pour_la_ligne_de_commande
         assert "pip install fuitometre" in texte, nom
         assert "https://github.com/dkd82/fuitometre" in (site / nom).read_text(encoding="utf-8")
     assert trouvees >= 10
+
+
+def test_le_logo_du_rapport_a_une_taille_explicite_meme_sans_feuille_de_style():
+    for chemin in (RACINE / "site/assets/rapport-demo-fictif.html", RACINE / "exemples/fuitometre/rapport-demo-fictif.html"):
+        html = chemin.read_text(encoding="utf-8")
+        assert '<svg width="40" height="40" viewBox="0 0 64 64"' in html, chemin
