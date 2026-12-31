@@ -1266,7 +1266,8 @@ def test_site_mentions_legales_tarif_et_promesse_nuancee():
     site = RACINE / "site"
     for nom in ("mentions-legales.html", "en/legal.html"):
         page = (site / nom).read_text(encoding="utf-8")
-        assert page.count("[À COMPLÉTER") >= 8, nom          # nothing is invented: the publisher fills them in
+        assert "[À COMPLÉTER" not in page, nom
+        assert "933 312 845" in page and "293 B" in page and "Vauréal" in page and "OVH" in page, nom
         assert "2 900" in page or "2,900" in page, nom
     for nom, mot in (("pilote.html", "2 900 €"), ("en/pilot.html", "€2,900")):
         page = (site / nom).read_text(encoding="utf-8")
