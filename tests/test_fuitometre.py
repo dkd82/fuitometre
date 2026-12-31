@@ -950,3 +950,11 @@ def test_pack_finance_detecte_ses_identifiants(tmp_path):
     (source / "a.txt").write_text("Contrat n° 2026-0045123.", encoding="utf-8")
     manifeste = importer_dossier(source, tmp_path / "espace", pack="finance")
     assert manifeste["pack"] == "finance" and "BIC" in manifeste["types_proposes"]
+
+
+def test_les_titres_des_cartes_du_site_ont_un_style():
+    css = (RACINE / "site" / "assets" / "styles.css").read_text(encoding="utf-8")
+    assert ".carte-probleme h2" in css and ".carte-probleme .chiffre" in css
+    for nom in ("benchmark.html", "en/benchmark.html"):
+        page = (RACINE / "site" / nom).read_text(encoding="utf-8")
+        assert 'class="chiffre"' in page and "numero-carte" not in page, nom
