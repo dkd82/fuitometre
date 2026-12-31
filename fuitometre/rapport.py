@@ -660,7 +660,7 @@ p{{margin:9px 0}}code{{background:#e8efec;border-radius:4px;padding:1px 5px;font
 <body><main>
 <header>
   <div class="marque-rapport">
-    <svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="16" fill="#12302d"/><path d="M16 43a20 20 0 0 1 32 0" fill="none" stroke="#d9ebe6" stroke-width="5" stroke-linecap="round"/><path d="M32 43 44 26" fill="none" stroke="#ffc247" stroke-width="4" stroke-linecap="round"/><circle cx="32" cy="43" r="4" fill="#ffc247"/><path d="M20 49h9M35 49h9" fill="none" stroke="#d9ebe6" stroke-width="2.4" stroke-linecap="round" opacity=".65"/></svg>
+    <svg width="40" height="40" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="16" fill="#12302d"/><path d="M16 43a20 20 0 0 1 32 0" fill="none" stroke="#d9ebe6" stroke-width="5" stroke-linecap="round"/><path d="M32 43 44 26" fill="none" stroke="#ffc247" stroke-width="4" stroke-linecap="round"/><circle cx="32" cy="43" r="4" fill="#ffc247"/><path d="M20 49h9M35 49h9" fill="none" stroke="#d9ebe6" stroke-width="2.4" stroke-linecap="round" opacity=".65"/></svg>
     <div><span class="produit">FUITOMÈTRE</span><span class="promesse">{html.escape(stats['sous_titre'])}</span></div>
   </div>
   <h1>{html.escape(stats['titre'])}</h1>
