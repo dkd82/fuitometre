@@ -64,4 +64,20 @@
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
+  <url>
+    <loc>https://fuitometre.optidata-services.com/mentions-legales.html</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://fuitometre.optidata-services.com/mentions-legales.html"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://fuitometre.optidata-services.com/en/legal.html"/>
+    <lastmod>2026-12-31</lastmod>
+    <changefreq>yearly</changefreq>
+    <priority>0.3</priority>
+  </url>
+  <url>
+    <loc>https://fuitometre.optidata-services.com/en/legal.html</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://fuitometre.optidata-services.com/mentions-legales.html"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://fuitometre.optidata-services.com/en/legal.html"/>
+    <lastmod>2026-12-31</lastmod>
+    <changefreq>yearly</changefreq>
+    <priority>0.3</priority>
+  </url>
 </urlset>

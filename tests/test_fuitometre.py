@@ -803,6 +803,7 @@ def test_pages_du_site_francais_et_anglais_sont_coherentes():
     assert noms == {
         "index.html", "pilote.html", "benchmark.html", "securite.html",
         "en/index.html", "en/pilot.html", "en/benchmark.html", "en/security.html",
+        "mentions-legales.html", "en/legal.html",
     }
 
     class Analyse(HTMLParser):
@@ -1259,3 +1260,21 @@ def test_le_rapport_dit_comment_l_echantillon_a_ete_choisi(tmp_path, capsys):
     assert "--sans-propositions" in capsys.readouterr().out
     manifeste = lire_manifeste(tmp_path / "e2")
     assert manifeste["echantillon"] == "aleatoire" and manifeste["propositions"] is False
+
+
+def test_site_mentions_legales_tarif_et_promesse_nuancee():
+    site = RACINE / "site"
+    for nom in ("mentions-legales.html", "en/legal.html"):
+        page = (site / nom).read_text(encoding="utf-8")
+        assert page.count("[À COMPLÉTER") >= 8, nom          # nothing is invented: the publisher fills them in
+        assert "2 900" in page or "2,900" in page, nom
+    for nom, mot in (("pilote.html", "2 900 €"), ("en/pilot.html", "€2,900")):
+        page = (site / nom).read_text(encoding="utf-8")
+        assert mot in page and "sur devis" not in page.lower().replace("avec un devis", "") and "On quote" not in page, nom
+    for nom in ("index.html", "en/index.html"):
+        page = (site / nom).read_text(encoding="utf-8")
+        assert "Non, jamais" not in page and "No, never" not in page and "<em>Jamais.</em>" not in page and "<em>Never.</em>" not in page, nom
+        fragments = (("un connecteur externe que vous choisissez", "un connecteur qui appelle un service distant") if nom == "index.html"
+                     else ("an external connector you choose", "a connector that calls a remote service"))
+        assert all(f in page for f in fragments), nom
+        assert ("mentions-legales.html" if nom == "index.html" else "en/legal.html") in page
