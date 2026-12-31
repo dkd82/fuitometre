@@ -1,0 +1,45 @@
+# Pack métier finance. Il s'ajoute aux règles communes (IBAN, carte, SIRET, NIR, e-mail, téléphone, adresse, personnes).
+# Il détecte des identifiants de compte, de contrat et de dossier, pas les montants ni la situation financière :
+# un solde, un revenu ou un niveau d'endettement restent des données indirectes, que Fuitomètre ne compte pas.
+nom: finance
+
+dictionnaire: {}
+
+motifs:
+  # BIC / SWIFT annoncé par son libellé : "BIC : BNPAFRPPXXX".
+  BIC: ['(?i:\b(?:BIC|SWIFT)(?:/SWIFT)?\s*(?:n°|:)?\s*)([A-Z]{4}[A-Z]{2}[A-Z0-9]{2}(?:[A-Z0-9]{3})?)\b']
+  # Numéro de compte, RIB (code banque, guichet, compte, clé) : libellé suivi du numéro.
+  COMPTE: ['(?i:\b(?:n° ?de compte|numéro de compte|compte(?: bancaire| courant)?|RIB)\s*(?:n°|numéro|:)?\s*)(\d{5}[ \u00a0]?\d{5}[ \u00a0]?[A-Z0-9]{11}[ \u00a0]?\d{2})\b', '(?i:\b(?:n° ?de compte|numéro de compte|compte(?: bancaire| courant)?)\s*(?:n°|numéro|:)?\s*)(\d{8,14})\b']
+  # Numéro de contrat, police, prêt, dossier de crédit, sinistre.
+  CONTRAT: ['(?i:\b(?:n° ?(?:de )?(?:contrat|police|prêt|sinistre|dossier de crédit)|contrat|police d[’'']assurance|police|prêt|sinistre|référence client)\s*(?:n°|numéro|:|#)?\s*)((?:[A-Z]{0,4}[-/]?\d{6,14}(?:[-/]\d{1,6})?|\d{4}[-/]\d{4,10}))\b']
+  # Identifiant client ou titulaire.
+  CLIENT_ID: ['(?i:\b(?:identifiant client|n° ?client|numéro client|client n°|code client|titulaire n°)\s*(?:n°|numéro|:|#)?\s*)([A-Z]{0,3}\d{5,12})\b']
+  # Numéro de TVA intracommunautaire : "FR 12 345678901".
+  TVA: ['\bFR\s?[0-9A-Z]{2}\s?\d{3}[ \u00a0]?\d{3}[ \u00a0]?\d{3}\b']
+  # Date d'ouverture ou de signature d'un contrat, d'un prêt, d'un compte.
+  DATE_CONTRAT: ['(?i:\b(?:ouvert(?:ure)?|souscri(?:t|ption)|signé(?:e)?|échéance|effet)\s*(?:le|du|au|:)\s*)(\d{1,2}[/.\-]\d{1,2}[/.\-]\d{2,4})']
+
+jamais_masquer:
+  - Bonjour
+  - Cordialement
+  - Madame
+  - Monsieur
+  - Banque
+  - Crédit
+  - Assurance
+  - Prêt
+  - Taux
+  - Mensualité
+  - Intérêts
+  - Capital
+  - Échéance
+  - Virement
+  - Prélèvement
+  - Relevé
+  - Conseiller
+  - Autorité des marchés financiers
+  - Banque de France
+  - Code monétaire et financier
+  - SEPA
+  - IBAN
+  - BIC

@@ -927,3 +927,26 @@ def test_packs_sante_et_juridique_detectent_leurs_identifiants(tmp_path):
     manifeste = importer_dossier(source, tmp_path / "espace", pack="sante")
     assert manifeste["pack"] == "sante"
     assert {"RPPS", "FINESS", "DOSSIER_PATIENT"} <= set(manifeste["types_proposes"])
+
+
+def test_pack_finance_detecte_ses_identifiants(tmp_path):
+    from sas.detection import Detecteur
+
+    detecteur = Detecteur("finance", modele=False)
+    for texte, type_attendu, valeur in [
+        ("BIC : BNPAFRPPXXX", "BIC", "BNPAFRPPXXX"),
+        ("RIB 30004 00828 00010674633 12", "COMPTE", "30004 00828 00010674633 12"),
+        ("compte courant 12345678901", "COMPTE", "12345678901"),
+        ("contrat n° 2026-0045123", "CONTRAT", "2026-0045123"),
+        ("n° client : 4455667", "CLIENT_ID", "4455667"),
+        ("TVA FR 12 345678901", "TVA", "FR 12 345678901"),
+        ("Prêt signé le 12/01/2024", "DATE_CONTRAT", "12/01/2024"),
+    ]:
+        trouve = {(e.type, texte[e.debut:e.fin]) for e in detecteur.detecte(texte)}
+        assert (type_attendu, valeur) in trouve, (texte, trouve)
+    assert not detecteur.detecte("Taux de 3,2 % sur vingt ans, merci de revenir vers nous.")
+    source = tmp_path / "src"
+    source.mkdir()
+    (source / "a.txt").write_text("Contrat n° 2026-0045123.", encoding="utf-8")
+    manifeste = importer_dossier(source, tmp_path / "espace", pack="finance")
+    assert manifeste["pack"] == "finance" and "BIC" in manifeste["types_proposes"]

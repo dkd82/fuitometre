@@ -230,7 +230,7 @@ With `SAS_STRICT=0`, the request is sent and the `X-Sas-Doutes` header gives the
 
 ### Adapt to a sector
 
-Ready-made packs: `rh` (default), `sante` (patient file, RPPS/ADELI, FINESS, insured number, care dates) and `juridique` (case and appeal numbers, bar and RCS/SIREN numbers, hearing dates). Pick one with `--pack sante`; its data types are offered in the annotation page even if none was detected. They detect identifiers, not medical or legal facts, which remain indirect data that Fuitomètre does not count.
+Ready-made packs: `rh` (default), `finance` (account and RIB numbers, BIC, contract, loan and client numbers, VAT number, contract dates), `sante` (patient file, RPPS/ADELI, FINESS, insured number, care dates) and `juridique` (case and appeal numbers, bar and RCS/SIREN numbers, hearing dates). Pick one with `--pack sante`; its data types are offered in the annotation page even if none was detected. They detect identifiers, not medical or legal facts, which remain indirect data that Fuitomètre does not count.
 
 Copy `sas/packs/rh.yaml`, change the dictionary and patterns, then run with `SAS_PACK=filename`.
 
