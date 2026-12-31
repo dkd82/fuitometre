@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-31
+
 ### Changed
 
 - Reports state the review mode (with or without Sas proposals) and how the sample was chosen (`importer --echantillon aleatoire|choisi|inconnu`), and flag a value annotated once but present elsewhere without annotation. `importer --sans-propositions` gives a blind review, recommended when the measured tool is the Sas.
@@ -68,7 +70,8 @@ Initial release of the local residual leak measurement tool.
 - Compatibility aliases for `python -m sas.mesure` and `sas.mesure.*`.
 - French and English documentation, Apache-2.0 license and contribution files.
 
-[Unreleased]: https://github.com/dkd82/fuitometre/compare/v0.1.2...HEAD
+[Unreleased]: https://github.com/dkd82/fuitometre/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/dkd82/fuitometre/compare/v0.1.2...v0.2.0
 [0.1.2]: https://github.com/dkd82/fuitometre/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/dkd82/fuitometre/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/dkd82/fuitometre/releases/tag/v0.1.0

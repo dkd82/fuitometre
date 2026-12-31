@@ -10,6 +10,12 @@
     "nom": "rh"
   },
   "annotation": {
+    "propositions": true,
+    "echantillon": "choisi",
+    "valeurs_non_annotees": {
+      "documents": 0,
+      "occurrences": 0
+    },
     "reference": "annotateur",
     "annotateurs_reference": 1,
     "annotateurs_actifs": 1,
@@ -161,7 +167,7 @@
     "taux_texte_conserve_pourcent": 100.0
   },
   "tracabilite": {
-    "version_outil": "0.1.2",
+    "version_outil": "0.2.0",
     "empreinte_algorithme": "SHA-256",
     "empreinte_jeu_mesure": "d5d28aef604d379f089cfe3a3bfd5cd6ee841a76a6158c089f9207d9c0aa7d46"
   },
@@ -170,6 +176,11 @@
       "priorite": "haute",
       "sujet": "Type « matricule » : 1 sur 2 occurrence(s) non masquée(s)",
       "action": "Ajouter ou corriger une règle de détection (motif ou dictionnaire du pack) pour ce type. Relancer ensuite la mesure sur le même échantillon."
+    },
+    {
+      "priorite": "moyenne",
+      "sujet": "Relecture faite avec les propositions du Sas : refaire la relecture sans propositions",
+      "action": "Les propositions viennent de l'outil mesuré et peuvent orienter les annotateurs vers ses propres résultats. Importer à nouveau avec --sans-propositions, relire, puis relancer la mesure."
     },
     {
       "priorite": "moyenne",
