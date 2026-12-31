@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-31
+
+### Fixed
+
+- A document with fewer than 10 unannotated words whose output has nothing to do with the original is now invalid (no rate, report refused) instead of counting as "no leak". When every word was annotated, an output made of ordinary words of its own is also invalid; a correctly masked output (`[PERSONNE_1]`) stays valid.
+- A French phone number is recognized under all its written forms (`06…`, `+33 6…`, `+336…`, `0033 6…`, `+33 (0)6…`, with or without separators), in the annotation as in the output.
+- A word of an annotated value that the tool adds somewhere else in its output (for example a surname at the end of the text) now counts as a leak, without counting homonyms already present in the original text.
+- When a report is refused, the report files of an earlier run (HTML, JSON, PDF, DPIA annex) are renamed with `-ANCIEN-<date>` and the command says so, so that the old report cannot pass for the result.
+- Site, French and English: the measurement step now says that the user's own masking tool is replayed, and presents the Sas as an example tool.
+
+The public benchmark is unchanged: 68/400 documents with a leak (17.0 %), 146/400 with rules only.
+
 ## [0.2.0] - 2026-12-31
 
 ### Changed
@@ -70,7 +82,8 @@ Initial release of the local residual leak measurement tool.
 - Compatibility aliases for `python -m sas.mesure` and `sas.mesure.*`.
 - French and English documentation, Apache-2.0 license and contribution files.
 
-[Unreleased]: https://github.com/dkd82/fuitometre/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/dkd82/fuitometre/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/dkd82/fuitometre/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/dkd82/fuitometre/compare/v0.1.2...v0.2.0
 [0.1.2]: https://github.com/dkd82/fuitometre/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/dkd82/fuitometre/compare/v0.1.0...v0.1.1
