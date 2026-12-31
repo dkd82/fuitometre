@@ -34,6 +34,7 @@ from .espace import (
     lire_manifeste,
     resoudre_reference,
 )
+from .reference import occurrences_non_annotees
 
 FICHIER_RAPPORT = "rapport-fuitometre.html"
 
@@ -129,6 +130,23 @@ def construire_recommandations(stats: dict) -> list[dict]:
                 "sujet": f"Format {f['format']} : taux de fuite supérieur à la moyenne ({_pc(f['taux_fuite_pourcent'])})",
                 "action": "Vérifier que l'extraction du texte de ce format ne dégrade pas le masquage.",
             })
+    annotation = stats.get("annotation") or {}
+    if est_sas(stats) and annotation.get("propositions", True):
+        recos.append({
+            "priorite": "moyenne",
+            "sujet": "Relecture faite avec les propositions du Sas : refaire la relecture sans propositions",
+            "action": (
+                "Les propositions viennent de l'outil mesuré et peuvent orienter les annotateurs vers ses propres "
+                "résultats. Importer à nouveau avec --sans-propositions, relire, puis relancer la mesure."
+            ),
+        })
+    manquantes = (annotation.get("valeurs_non_annotees") or {}).get("occurrences", 0)
+    if manquantes:
+        recos.append({
+            "priorite": "haute",
+            "sujet": f"{manquantes} occurrence(s) d'une valeur annotée ailleurs mais non annotée ici",
+            "action": "Relire ces documents, annoter les occurrences oubliées, puis relancer la mesure : la référence est incomplète.",
+        })
     d = stats["documents"]
     if d["scannes_exclus"]:
         recos.append({
@@ -227,6 +245,7 @@ def construire_statistiques(
             "la sortie de l'outil n'est pas le texte masqué (sortie vide, message d'erreur ou texte sans rapport avec l'original). "
             "Aucun taux de fuite n'est calculé : il ne vaudrait pas « sans fuite »."
         )
+    manquantes = [occurrences_non_annotees(doc["texte"], doc["entites"]) for doc in docs]
     n = resultat["docs"]
     k = len(resultat["fuites"])
     bas, haut = wilson(k, n)
@@ -290,6 +309,12 @@ def construire_statistiques(
         "date": date.today().isoformat(),
         "connecteur": {"type": type_outil, "nom": pack_affiche},
         "annotation": {
+            "propositions": bool(manifeste.get("propositions", True)),
+            "echantillon": manifeste.get("echantillon", "inconnu"),
+            "valeurs_non_annotees": {
+                "documents": sum(1 for x in manquantes if x),
+                "occurrences": sum(manquantes),
+            },
             "reference": mode_reference,
             "annotateurs_reference": len(noms_reference),
             "annotateurs_actifs": len(actifs),
@@ -418,6 +443,31 @@ def textes_limites(stats: dict) -> list[str]:
             "sont exclus du calcul.",
         )
     annotation = stats.get("annotation") or {}
+    limites.append({
+        "aleatoire": ("L'échantillon a été tiré au hasard : le taux est une estimation pour l'ensemble de documents dont il "
+                      "est issu, avec l'incertitude de l'intervalle de confiance."),
+        "choisi": ("L'échantillon a été choisi par une personne et non tiré au hasard : le taux ne se généralise pas "
+                   "à l'ensemble des documents, il vaut pour ces documents."),
+    }.get(annotation.get("echantillon"), (
+        "Le mode de choix de l'échantillon est inconnu : sans tirage au hasard, le taux ne se généralise pas à "
+        "l'ensemble des documents.")))
+    if annotation.get("propositions", True):
+        if est_sas(stats):
+            limites.append(
+                "Les annotateurs ont vu les propositions du Sas, qui est aussi l'outil mesuré : elles ont pu orienter "
+                "la relecture et faire passer sous silence des oublis communs. Une relecture sans propositions donne une référence indépendante."
+            )
+        else:
+            limites.append("Les annotateurs ont vu des propositions de détection du Sas ; elles ont pu orienter la relecture.")
+    else:
+        limites.append("La relecture a été faite sans propositions : la référence est indépendante de l'outil mesuré.")
+    manquantes = (annotation.get("valeurs_non_annotees") or {}).get("occurrences", 0)
+    if manquantes:
+        limites.append(
+            f"{_entier(manquantes)} occurrence(s) d'une valeur annotée ailleurs dans le même document n'est pas "
+            f"annotée ici, dans {_entier(annotation['valeurs_non_annotees']['documents'])} document(s) : "
+            "la référence est probablement incomplète, ce qui sous-estime le taux de fuite."
+        )
     if annotation.get("reference") == "union":
         limites.append(
             "La référence est l'union des annotations de plusieurs personnes : toute donnée marquée par l'une "
@@ -562,6 +612,9 @@ def rendre_rapport_html(stats: dict) -> str:
         ("Formats", formats_txt),
         ("PDF scannés exclus", _entier(d["scannes_exclus"])),
         ("Pack / détection", f"{stats['pack']} : {stats['mode_detection']}"),
+        ("Relecture", "avec propositions du Sas" if (stats.get("annotation") or {}).get("propositions", True) else "sans propositions"),
+        ("Échantillon", {"aleatoire": "tiré au hasard", "choisi": "choisi, non aléatoire"}.get(
+            (stats.get("annotation") or {}).get("echantillon"), "choix inconnu")),
     ]
     cartes = "\n".join(
         f'<div class="carte"><span>{html.escape(label)}</span><strong>{html.escape(str(valeur))}</strong></div>'

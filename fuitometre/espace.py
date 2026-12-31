@@ -60,6 +60,7 @@ TYPES_ANNOTATION = [
     "CLIENT",
     "AUTRE",
 ]
+ECHANTILLONS = ("aleatoire", "choisi", "inconnu")
 MOTIF_TYPE = re.compile(r"^[A-Z][A-Z0-9_]{0,39}$")
 
 
@@ -386,6 +387,8 @@ def importer_dossier(
     remplacer: bool = False,
     detecteur: Detecteur | None = None,
     ocr: bool = False,
+    propositions: bool = True,
+    echantillon: str = "inconnu",
 ) -> dict:
     """Import a local folder and create the Sas proposals for each document.
 
@@ -400,6 +403,10 @@ def importer_dossier(
         remplacer: Allow deleting an existing import in the workspace.
         detecteur: Already loaded detector instance, or ``None`` to create one.
         ocr: Read PDFs without a text layer with the optional local OCR.
+        propositions: ``False`` shows the annotators no proposal (blind review), which keeps
+            the Sas out of the reference when the Sas is the tool measured.
+        echantillon: How the sample was chosen: ``aleatoire``, ``choisi`` (picked by a person)
+            or ``inconnu``. It is stated in the report.
 
     Returns:
         Import manifest, with the selected documents and the flagged files.
@@ -409,6 +416,8 @@ def importer_dossier(
         EspaceOccupe: If the workspace already contains data without ``remplacer``.
         AucunDocumentImportable: If no file in the folder is usable.
     """
+    if echantillon not in ECHANTILLONS:
+        raise ErreurMesure(f"Choix d'échantillon inconnu : {echantillon}. Valeurs possibles : {', '.join(ECHANTILLONS)}.")
     source = Path(source).expanduser().resolve()
     if not source.exists():
         raise ErreurMesure(f"Dossier source introuvable : {source}")
@@ -448,6 +457,8 @@ def importer_dossier(
         "source": str(source),
         "pack": detecteur.pack,
         "mode_detection": detecteur.mode,
+        "propositions": bool(propositions),
+        "echantillon": echantillon,
         "types_proposes": [],
         "documents": [],
         "scannes": [],
@@ -488,14 +499,17 @@ def importer_dossier(
 
         numero += 1
         doc_id = f"doc-{numero:04d}"
-        propositions, avertissements = _detecter_propositions(texte, detecteur)
-        types_proposes.update(e["type"] for e in propositions)
+        if propositions:
+            liste_propositions, avertissements = _detecter_propositions(texte, detecteur)
+        else:
+            liste_propositions, avertissements = [], []
+        types_proposes.update(e["type"] for e in liste_propositions)
         document = {
             "id": doc_id,
             "format": fmt,
             "source": relatif,
             "texte": texte,
-            "propositions": propositions,
+            "propositions": liste_propositions,
             "pages": resultat.pages,
             "pages_vides": resultat.pages_vides,
             "ocr": resultat.ocr,
@@ -504,7 +518,7 @@ def importer_dossier(
         annotation = {
             "id": doc_id,
             "relu": False,
-            "entites": propositions,
+            "entites": liste_propositions,
             "modifie": None,
         }
         _ecrire_json(_chemin_document(espace, doc_id), document)
@@ -517,7 +531,7 @@ def importer_dossier(
             "pages": resultat.pages,
             "pages_vides": resultat.pages_vides,
             "ocr": resultat.ocr,
-            "nb_propositions": len(propositions),
+            "nb_propositions": len(liste_propositions),
             "avertissements": avertissements,
         })
 

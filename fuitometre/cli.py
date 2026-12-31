@@ -22,6 +22,7 @@ from .accord import calculer_accord
 from .comparaison import RapportInvalide, comparer_fichiers, rendre_texte
 from .connecteurs import ErreurConnecteur, creer_connecteur
 from .espace import (
+    ECHANTILLONS,
     AucunDocumentImportable,
     ErreurMesure,
     EspaceOccupe,
@@ -63,6 +64,14 @@ def construire_parseur() -> argparse.ArgumentParser:
     imp.add_argument("--source", required=True, help="Dossier local contenant les documents à mesurer")
     imp.add_argument("--espace", default=ESPACE_DEFAUT, help="Espace de travail local (défaut : espace-fuitometre)")
     imp.add_argument("--pack", default="rh", help="Pack de détection du Sas (défaut : rh)")
+    imp.add_argument(
+        "--sans-propositions", action="store_true",
+        help="Ne montrer aucune proposition aux annotateurs (recommandé quand l'outil mesuré est le Sas)",
+    )
+    imp.add_argument(
+        "--echantillon", choices=ECHANTILLONS, default="inconnu",
+        help="Comment l'échantillon a été choisi : aleatoire, choisi (par une personne) ou inconnu (défaut), indiqué dans le rapport",
+    )
     imp.add_argument("--remplacer", action="store_true", help="Remplacer un import existant dans cet espace")
     imp.add_argument(
         "--ocr", action="store_true",
@@ -196,7 +205,10 @@ def _commande_importer(o) -> int:
     try:
         if o.ocr:
             verifier_ocr()
-        manifeste = importer_dossier(o.source, o.espace, pack=o.pack, remplacer=o.remplacer, ocr=o.ocr)
+        manifeste = importer_dossier(
+            o.source, o.espace, pack=o.pack, remplacer=o.remplacer, ocr=o.ocr,
+            propositions=not o.sans_propositions, echantillon=o.echantillon,
+        )
     except EspaceOccupe as e:
         print(f"Erreur : {e}", file=sys.stderr)
         return 2
@@ -207,6 +219,11 @@ def _commande_importer(o) -> int:
         print(f"Erreur : {e}", file=sys.stderr)
         return 2
     _imprimer_import(manifeste, o.espace)
+    if not o.sans_propositions:
+        print(
+            "Conseil : si l'outil mesuré est le Sas, relisez sans propositions (--sans-propositions) : "
+            "les propositions viennent du Sas lui-même et orientent la relecture."
+        )
     _avertir_sans_modele()
     return 0 if manifeste["documents"] else 1
 
@@ -293,6 +310,12 @@ def _commande_rapport(o) -> int:
         f"{t['ic95_pourcent'][0]:.1f} à {t['ic95_pourcent'][1]:.1f} %), "
         f"{t['documents_avec_fuite']} document(s) sur {t['documents']}."
     )
+    manquantes = stats["annotation"]["valeurs_non_annotees"]
+    if manquantes["occurrences"]:
+        print(
+            f"ATTENTION : {manquantes['occurrences']} occurrence(s) d'une valeur annotée ailleurs ne sont pas annotées "
+            f"({manquantes['documents']} document(s)) : la référence est probablement incomplète."
+        )
     if stats["partiel"]:
         print(f"ATTENTION : rapport partiel, {stats['documents']['non_relus']} document(s) non relu(s) exclu(s).")
     print("Aucune valeur réelle ne figure dans le rapport : seuls des agrégats y sont écrits.")

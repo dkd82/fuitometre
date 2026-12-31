@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Reports state the review mode (with or without Sas proposals) and how the sample was chosen (`importer --echantillon aleatoire|choisi|inconnu`), and flag a value annotated once but present elsewhere without annotation. `importer --sans-propositions` gives a blind review, recommended when the measured tool is the Sas.
+
 ### Security
 
 - Workspace folders are created with mode 700 and the files written with mode 600 on Linux and macOS (on Windows they inherit the permissions of the parent folder, so keep the workspace under your own profile).

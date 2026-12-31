@@ -28,7 +28,7 @@ from fuitometre.espace import (
     resume_annotations,
 )
 from fuitometre.extraction import extraire_document
-from fuitometre.rapport import construire_statistiques, generer_rapport
+from fuitometre.rapport import construire_statistiques, generer_rapport, rendre_rapport_html
 from fuitometre.web import creer_app
 from sas import banc
 
@@ -1171,3 +1171,91 @@ def test_avertissement_dossier_synchronise_et_rappel_de_purge(tmp_path, capsys):
 
     assert cli.main(["purger", "--espace", str(espace), "--oui"]) == 0
     assert "sauvegardes" in capsys.readouterr().out
+
+
+def _espace_texte(tmp_path, texte, entites, **options):
+    from fuitometre.espace import enregistrer_annotation
+
+    source = tmp_path / "src"
+    source.mkdir(parents=True, exist_ok=True)
+    (source / "a.txt").write_text(texte, encoding="utf-8")
+    espace = tmp_path / "espace"
+    manifeste = importer_dossier(source, espace, **options)
+    enregistrer_annotation(espace, manifeste["documents"][0]["id"], entites, relu=True)
+    return espace, manifeste
+
+
+def _entites(texte, *valeurs, occurrence=0):
+    resultat = []
+    for v in valeurs:
+        d = -1
+        for _ in range(occurrence + 1):
+            d = texte.index(v, d + 1)
+        resultat.append({"type": "PERSONNE", "debut": d, "fin": d + len(v)})
+    return resultat
+
+
+def test_valeur_annotee_une_fois_mais_presente_ailleurs_est_signalee(tmp_path):
+    texte = "Marie Dupont ouvre la séance. Plus tard, MARIE  DUPONT conclut et Jean Martin écoute."
+    espace, _ = _espace_texte(tmp_path, texte, _entites(texte, "Marie Dupont", "Jean Martin"))
+    stats = construire_statistiques(espace)
+    assert stats["annotation"]["valeurs_non_annotees"] == {"documents": 1, "occurrences": 1}
+    from fuitometre.rapport import textes_limites
+
+    assert any("annotée ailleurs" in x for x in textes_limites(stats))
+    assert any("annotée ailleurs" in r["sujet"] for r in stats["recommandations"])
+    complet = _entites(texte, "Marie Dupont", "Jean Martin") + [{"type": "PERSONNE", "debut": texte.index("MARIE"), "fin": texte.index("MARIE") + 13}]
+    from fuitometre.espace import enregistrer_annotation
+
+    enregistrer_annotation(espace, "doc-0001", complet, relu=True)
+    assert construire_statistiques(espace)["annotation"]["valeurs_non_annotees"] == {"documents": 0, "occurrences": 0}
+
+
+def test_mode_sans_propositions_et_recommandation_pour_le_sas(tmp_path):
+    texte = "Bonjour Marie Dupont, merci de passer au bureau demain matin."
+    e1, m1 = _espace_texte(tmp_path / "a", texte, _entites(texte, "Marie Dupont"), propositions=False)
+    assert m1["propositions"] is False
+    doc = charger_document(e1, "doc-0001")
+    assert doc["propositions"] == []
+    stats = construire_statistiques(e1)
+    assert stats["annotation"]["propositions"] is False
+    assert not any("sans propositions" in r["sujet"] for r in stats["recommandations"])
+
+    e2, m2 = _espace_texte(tmp_path / "b", texte, _entites(texte, "Marie Dupont"))
+    assert m2["propositions"] is True
+    stats2 = construire_statistiques(e2)
+    assert stats2["annotation"]["propositions"] is True
+    assert any("sans propositions" in r["sujet"] for r in stats2["recommandations"])
+    # Pour un outil externe, les propositions du Sas ne sont plus celles de l'outil mesuré.
+    from fuitometre.connecteurs import Connecteur
+
+    externe = construire_statistiques(e2, connecteur=Connecteur("python", "x", lambda t: t.replace("Marie Dupont", "[P]")))
+    assert not any("sans propositions" in r["sujet"] for r in externe["recommandations"])
+    page = rendre_rapport_html(stats2)
+    assert "avec propositions du Sas" in page and "sans propositions" in rendre_rapport_html(stats)
+
+
+def test_le_rapport_dit_comment_l_echantillon_a_ete_choisi(tmp_path, capsys):
+    from fuitometre.rapport import textes_limites
+
+    texte = "Bonjour Marie Dupont, merci de passer au bureau demain matin."
+    for choix, attendu in (("aleatoire", "tiré au hasard"), ("choisi", "choisi par une personne"), (None, "inconnu")):
+        options = {} if choix is None else {"echantillon": choix}
+        espace, manifeste = _espace_texte(tmp_path / (choix or "defaut"), texte, _entites(texte, "Marie Dupont"), **options)
+        assert manifeste["echantillon"] == (choix or "inconnu")
+        stats = construire_statistiques(espace)
+        assert stats["annotation"]["echantillon"] == (choix or "inconnu")
+        assert any(attendu in x for x in textes_limites(stats)), choix
+        assert attendu.split()[0] in rendre_rapport_html(stats) or choix is None
+    with pytest.raises(SystemExit):
+        cli.main(["importer", "--source", str(tmp_path), "--echantillon", "n-importe-quoi"])
+    capsys.readouterr()
+    source = tmp_path / "s2"
+    source.mkdir()
+    (source / "a.txt").write_text(texte, encoding="utf-8")
+    assert cli.main(["importer", "--source", str(source), "--espace", str(tmp_path / "e2"), "--echantillon", "aleatoire", "--sans-propositions"]) == 0
+    assert "Conseil" not in capsys.readouterr().out
+    assert cli.main(["importer", "--source", str(source), "--espace", str(tmp_path / "e3")]) == 0
+    assert "--sans-propositions" in capsys.readouterr().out
+    manifeste = lire_manifeste(tmp_path / "e2")
+    assert manifeste["echantillon"] == "aleatoire" and manifeste["propositions"] is False
