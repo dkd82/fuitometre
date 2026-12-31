@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-31
+
 ### Changed
 
 - The French spaCy model moves to the optional `nlp` extra. A minimal install detects with rules only; the CLI warns and the report states the mode.
@@ -56,6 +58,7 @@ Initial release of the local residual leak measurement tool.
 - Compatibility aliases for `python -m sas.mesure` and `sas.mesure.*`.
 - French and English documentation, Apache-2.0 license and contribution files.
 
-[Unreleased]: https://github.com/dkd82/fuitometre/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/dkd82/fuitometre/compare/v0.1.2...HEAD
+[0.1.2]: https://github.com/dkd82/fuitometre/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/dkd82/fuitometre/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/dkd82/fuitometre/releases/tag/v0.1.0
