@@ -172,6 +172,8 @@ class Detecteur:
         for typ, motifs in (conf.get("motifs") or {}).items():
             for m in motifs:
                 self.regles.append((typ, re.compile(m), None, 97))
+        # Data types the pack adds: offered in the annotation page even if none was detected.
+        self.types_pack = sorted(set(conf.get("dictionnaire") or {}) | set(conf.get("motifs") or {}))
         self.nlp = _modele() if modele else None
 
     @property

@@ -890,3 +890,40 @@ def test_pages_de_rapport_du_site_respectent_la_csp():
     page = (site / "benchmark.html").read_text(encoding="utf-8")
     assert f"{jeu['avec_fuite']} sur {jeu['documents']}" in page
     assert f"{jeu['taux_pourcent']:.1f}".replace(".", ",") in page
+
+
+def test_packs_sante_et_juridique_detectent_leurs_identifiants(tmp_path):
+    from sas.detection import Detecteur
+
+    cas = {
+        "sante": [
+            ("dossier patient 2026045123", "DOSSIER_PATIENT", "2026045123"),
+            ("RPPS 10101234567", "RPPS", "10101234567"),
+            ("FINESS 750712184", "FINESS", "750712184"),
+            ("Hospitalisée le 03/04/2026", "DATE_SOINS", "03/04/2026"),
+            ("Adhérent mutuelle : A12345678", "ASSURE", "A12345678"),
+        ],
+        "juridique": [
+            ("RG n° 21/01234", "DOSSIER", "21/01234"),
+            ("pourvoi n° 21-12.345", "POURVOI", "21-12.345"),
+            ("Toque P123", "BARREAU", "P123"),
+            ("RCS Paris B 552 100 554", "RCS", "552 100 554"),
+            ("Audience du 14/05/2026", "DATE_PROCEDURE", "14/05/2026"),
+        ],
+    }
+    for pack, exemples in cas.items():
+        detecteur = Detecteur(pack, modele=False)
+        for texte, type_attendu, valeur in exemples:
+            trouve = {(e.type, texte[e.debut:e.fin]) for e in detecteur.detecte(texte)}
+            assert (type_attendu, valeur) in trouve, (pack, texte, trouve)
+        # Un texte ordinaire ne déclenche rien.
+        assert not Detecteur(pack, modele=False).detecte("Le service ouvre à neuf heures, merci de prévenir.")
+    # Le pack par défaut ne connaît pas ces types.
+    assert not any(e.type == "RPPS" for e in Detecteur("rh", modele=False).detecte("RPPS 10101234567"))
+
+    source = tmp_path / "src"
+    source.mkdir()
+    (source / "a.txt").write_text("Dossier patient 2026045123.", encoding="utf-8")
+    manifeste = importer_dossier(source, tmp_path / "espace", pack="sante")
+    assert manifeste["pack"] == "sante"
+    assert {"RPPS", "FINESS", "DOSSIER_PATIENT"} <= set(manifeste["types_proposes"])

@@ -1,0 +1,46 @@
+# Pack métier juridique. Il s'ajoute aux règles communes (NIR, IBAN, e-mail, téléphone, adresse, personnes).
+# Il détecte des références de procédure et d'identification, pas le contenu des faits :
+# le récit d'un litige reste une donnée indirecte, que Fuitomètre ne compte pas.
+nom: juridique
+
+dictionnaire: {}
+
+motifs:
+  # Numéro de répertoire général (RG), de parquet, de minute ou de rôle : "RG n° 21/01234", "RG 21/01234".
+  DOSSIER: ['(?i:\b(?:R\.?G\.?|RG|numéro de rôle|n° ?de rôle|répertoire général|minute|parquet|PV|procédure|dossier|affaire|n° ?(?:de )?dossier|référence)\s*(?:n°|numéro|:|#)?\s*)(\d{2,4}[/.\-]\d{3,7}(?:[/.\-]\d{1,4})?)\b', '(?i:\b(?:RG|R\.G\.)\s*(?:n°|numéro|:)?\s*)([A-Z]{0,3}\s?\d{2}[/.\-]\d{4,6})\b']
+  # Numéro de pourvoi ou de requête : "pourvoi n° 21-12.345", "requête n° 12345".
+  POURVOI: ['(?i:\b(?:pourvoi|requête|recours)\s*(?:n°|numéro|:)?\s*)(\d{2}[\-/.]\d{2}[.\-]?\d{3})\b']
+  # Numéro d'inscription au barreau, toque, numéro d'avocat.
+  BARREAU: ['(?i:\b(?:toque|barreau n°|n° ?(?:d[’'']inscription|d[’'']avocat)|CNB)\s*(?:n°|numéro|:)?\s*)([A-Z]?\d{2,6})\b']
+  # Numéro RCS et SIREN : "RCS Paris 123 456 789", "SIREN 123456789".
+  RCS: ['(?i:\bRCS\s+[A-ZÀ-Ý][\w\-]+(?:\s+[A-ZÀ-Ý][\w\-]+)?\s+(?:[AB]\s+)?)(\d{3}[ \u00a0]?\d{3}[ \u00a0]?\d{3})\b', '(?i:\bSIREN\s*(?:n°|numéro|:)?\s*)(\d{3}[ \u00a0]?\d{3}[ \u00a0]?\d{3})\b']
+  # Date de décision, d'audience, d'assignation : date liée à une procédure identifiable.
+  DATE_PROCEDURE: ['(?i:\b(?:audience|jugement|arrêt|ordonnance|assignation|signification|délibéré|décision)\s*(?:du|en date du|le|:)\s*)(\d{1,2}[/.\-]\d{1,2}[/.\-]\d{2,4})']
+
+jamais_masquer:
+  - Bonjour
+  - Cordialement
+  - Madame
+  - Monsieur
+  - Maître
+  - Tribunal
+  - Cour d'appel
+  - Cour de cassation
+  - Conseil d'État
+  - Conseil de prud'hommes
+  - Code civil
+  - Code pénal
+  - Code de procédure civile
+  - Code du travail
+  - Code de commerce
+  - Procureur de la République
+  - Ministère public
+  - Greffe
+  - Demandeur
+  - Défendeur
+  - Appelant
+  - Intimé
+  - Requérant
+  - Dispositif
+  - Attendu
+  - Considérant

@@ -410,7 +410,7 @@ def importer_dossier(
         "erreurs": [],
         "ignores": [],
     }
-    types_proposes: set[str] = set()
+    types_proposes: set[str] = set(getattr(detecteur, "types_pack", []))
     numero = 0
     for chemin in fichiers:
         relatif = chemin.relative_to(source).as_posix()
