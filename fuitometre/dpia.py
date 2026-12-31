@@ -20,6 +20,19 @@ def _pc(valeur: float | None) -> str:
     return "sans objet" if valeur is None else f"{valeur:.1f} %".replace(".", ",")
 
 
+def _texte_propositions(stats: dict) -> str:
+    """Say whether the annotators saw the Sas proposals."""
+    if (stats.get("annotation") or {}).get("propositions", True):
+        return "oui, celles du Sas"
+    return "non (relecture à l'aveugle)"
+
+
+def _texte_echantillon(stats: dict) -> str:
+    """Say how the sample was chosen."""
+    return {"aleatoire": "tiré au hasard", "choisi": "choisi par une personne, non aléatoire"}.get(
+        (stats.get("annotation") or {}).get("echantillon"), "inconnu")
+
+
 def _texte_annotation(stats: dict) -> str:
     """Describe how many annotators reviewed and how much they agree."""
     annotation = stats.get("annotation") or {}
@@ -82,6 +95,8 @@ Documenter, par une mesure chiffrée, la part de documents qui laissent encore p
 | PDF scannés exclus | {d['scannes_exclus']} |
 | Pack et détection | {stats['pack']} : {stats['mode_detection']} |
 | Annotation | {_texte_annotation(stats)} |
+| Propositions montrées aux annotateurs | {_texte_propositions(stats)} |
+| Choix de l'échantillon | {_texte_echantillon(stats)} |
 | Version de l'outil | {trace['version_outil']} |
 | Empreinte {trace['empreinte_algorithme']} du jeu mesuré | `{trace['empreinte_jeu_mesure']}` |
 

@@ -56,7 +56,7 @@
         "name": "Faut-il vous envoyer nos documents ?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "Non, jamais. C'est le principe même de Fuitomètre : l'outil est lancé sur votre machine, sur un dossier que vous choisissez. Aucun document n'est transmis à Optidata Services ni à un tiers. Ce site ne collecte d'ailleurs aucun document et ne dépose aucun cookie."
+          "text": "Non. C'est le principe même de Fuitomètre : l'outil est lancé sur votre machine, sur un dossier que vous choisissez. Fuitomètre ne transmet aucun document à Optidata Services ni à un tiers. Une seule exception, que vous contrôlez : si vous mesurez un outil externe par un connecteur qui appelle un service distant, vos documents partent vers ce service. Ce site ne collecte d'ailleurs aucun document et ne dépose aucun cookie."
         }
       },
       {
@@ -503,8 +503,8 @@ Cordialement,
     <div class="conteneur souverainete-grille">
       <div>
         <p class="surtitre clair">Souveraineté</p>
-        <h2 id="titre-souverainete">Vos documents ne quittent pas votre machine. <em>Jamais.</em></h2>
-        <p class="souverainete-chapeau">Fuitomètre s'installe et s'exécute localement. Aucun compte, aucun cloud, aucun envoi de document. La page d'annotation n'écoute que sur <code>127.0.0.1</code>.</p>
+        <h2 id="titre-souverainete">Vos documents ne quittent pas votre machine. <em>Par conception.</em></h2>
+        <p class="souverainete-chapeau">Fuitomètre s'installe et s'exécute localement. Aucun compte, aucun cloud, aucun envoi de document par Fuitomètre. La page d'annotation n'écoute que sur <code>127.0.0.1</code>. Une seule exception, que vous contrôlez : un connecteur externe que vous choisissez peut envoyer des données s'il appelle un service distant.</p>
         <ul class="liste-souverainete">
           <li><strong>0 appel réseau</strong> de l'outil : import, annotation, mesure, rapport et purge restent locaux.</li>
           <li><strong>Rapport agrégé par construction</strong> : ni texte, ni nom de fichier, ni identifiant de document.</li>
@@ -521,7 +521,7 @@ Cordialement,
           <p><span class="prompt">$</span> python -m fuitometre importer <span class="option">--source</span> ./documents <span class="option">--espace</span> ./espace-fuitometre</p>
           <p class="sortie">5 documents importés, 1 PDF scanné signalé</p>
           <p><span class="prompt">$</span> python -m fuitometre annoter <span class="option">--espace</span> ./espace-fuitometre</p>
-          <p class="sortie">Page locale : http://127.0.0.1:8765/</p>
+          <p class="sortie">Ouvrez : http://127.0.0.1:8765/#jeton=…</p>
           <p><span class="prompt">$</span> python -m fuitometre rapport <span class="option">--espace</span> ./espace-fuitometre</p>
           <p class="sortie">Rapport : ./espace-fuitometre/rapports/rapport-fuitometre.html</p>
           <p><span class="prompt">$</span> python -m fuitometre purger <span class="option">--espace</span> ./espace-fuitometre <span class="option">--oui</span></p>
@@ -595,7 +595,7 @@ Cordialement,
       <div class="faq-liste">
         <details open>
           <summary>Faut-il vous envoyer nos documents ?</summary>
-          <p>Non, jamais. C'est le principe même de Fuitomètre : l'outil est lancé sur votre machine, sur un dossier que vous choisissez. Aucun document n'est transmis à Optidata Services ni à un tiers. Ce site ne collecte d'ailleurs aucun document et ne dépose aucun cookie.</p>
+          <p>Non. C'est le principe même de Fuitomètre : l'outil est lancé sur votre machine, sur un dossier que vous choisissez. Fuitomètre ne transmet aucun document à Optidata Services ni à un tiers. Une seule exception, que vous contrôlez : si vous mesurez un outil externe par un connecteur qui appelle un service distant, vos documents partent vers ce service. Ce site ne collecte d'ailleurs aucun document et ne dépose aucun cookie.</p>
         </details>
         <details>
           <summary>Fuitomètre anonymise-t-il les documents ?</summary>
@@ -678,6 +678,7 @@ Cordialement,
         <a href="/benchmark.html">Benchmark public</a>
         <a href="/pilote.html">Diagnostic pilote</a>
         <a href="/securite.html">Sécurité &amp; conformité</a>
+        <a href="/mentions-legales.html">Mentions légales</a>
         <a href="/en/" hreflang="en" lang="en">English version</a>
         <a href="https://github.com/dkd82/fuitometre" rel="noopener">Code source (GitHub)</a>
       </div>

@@ -37,7 +37,7 @@ def executer_demo(espace: str | Path, pack: str = "rh") -> dict:
     """
     with tempfile.TemporaryDirectory(prefix="fuitometre-demo-source-") as dossier_temporaire:
         source = generer_documents_fictifs(Path(dossier_temporaire) / "documents")
-        manifeste = importer_dossier(source, espace, pack=pack, remplacer=True)
+        manifeste = importer_dossier(source, espace, pack=pack, remplacer=True, echantillon="choisi")
         for meta in manifeste["documents"]:
             document = charger_document(espace, meta["id"])
             entites = [dict(e) for e in document["propositions"]]

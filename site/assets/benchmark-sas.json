@@ -1,6 +1,6 @@
 {
   "date": "2026-12-31",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "documents_par_jeu": 400,
   "modele_de_langue": true,
   "jeux": {
@@ -26,7 +26,7 @@
       ],
       "fuites_signalees": 80,
       "donnees": 1640,
-      "donnees_non_masquees": 327
+      "donnees_non_masquees": 326
     },
     "réglage : mise au point": {
       "documents": 400,

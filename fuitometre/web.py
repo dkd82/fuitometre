@@ -11,12 +11,13 @@ Example:
 """
 from __future__ import annotations
 
+import secrets
 import threading
 import webbrowser
 from pathlib import Path
 
 from fastapi import Body, FastAPI, HTTPException
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from .espace import (
@@ -38,12 +39,27 @@ CSP = (
 )
 
 
-def creer_app(espace: str | Path, annotateur: str | None = None) -> FastAPI:
+ENTETE_JETON = "X-Fuitometre-Jeton"
+
+
+def _refus(code: int, message: str) -> JSONResponse:
+    """Refusal that carries no document data, only the reason."""
+    return JSONResponse({"detail": message}, status_code=code, headers={"Cache-Control": "no-store"})
+
+
+def creer_app(espace: str | Path, annotateur: str | None = None, port: int = 8765, jeton: str | None = None) -> FastAPI:
     """Create the annotation FastAPI application for a given workspace.
+
+    Three checks protect the local server from other web pages and other machines:
+    the ``Host`` header must be the loopback address with the right port (against DNS
+    rebinding), a foreign ``Origin`` is refused (against cross-site requests), and every
+    ``/api`` route requires a random token created at launch.
 
     Arguments:
         espace: Workspace folder containing the imported documents and their annotations.
         annotateur: Name of the person annotating, or ``None`` for the default annotator.
+        port: Port the browser uses to reach the server, checked in ``Host`` and ``Origin``.
+        jeton: Token required by the API; random if omitted. Available as ``app.state.jeton``.
 
     Returns:
         FastAPI application with the static files, the local headers and the
@@ -52,10 +68,22 @@ def creer_app(espace: str | Path, annotateur: str | None = None) -> FastAPI:
     espace = Path(espace).expanduser().resolve()
     annotateur = normaliser_annotateur(annotateur)
     app = FastAPI(title="Fuitomètre : annotation des documents", docs_url=None, redoc_url=None, openapi_url=None)
+    app.state.jeton = jeton or secrets.token_urlsafe(32)
+    hotes = {f"{nom}:{int(port)}" for nom in ("127.0.0.1", "localhost", "[::1]")}
+    origines = {f"http://{h}" for h in hotes}
 
     @app.middleware("http")
     async def entetes_locaux(request, call_next):
-        """Add the security headers and disable caching."""
+        """Check the host, the origin and the token, add the security headers and disable caching."""
+        if request.headers.get("host", "").lower() not in hotes:
+            return _refus(403, "Adresse refusée : utilisez http://127.0.0.1 avec le port affiché par la commande annoter.")
+        origine = request.headers.get("origin")
+        if origine is not None and origine.lower() not in origines:
+            return _refus(403, "Origine refusée : cette page n'accepte que les requêtes de sa propre adresse.")
+        if request.url.path.startswith("/api/"):
+            fourni = request.headers.get(ENTETE_JETON, "")
+            if not secrets.compare_digest(fourni.encode(), app.state.jeton.encode()):
+                return _refus(401, "Jeton manquant ou invalide : ouvrez l'adresse affichée par la commande annoter.")
         reponse = await call_next(request)
         reponse.headers["Cache-Control"] = "no-store"
         reponse.headers["Content-Security-Policy"] = CSP
@@ -145,11 +173,13 @@ def lancer_annotation(
         import uvicorn
     except ImportError as e:
         raise ErreurMesure("La page d'annotation nécessite uvicorn (pip install -r requirements.txt).") from e
-    app = creer_app(espace, annotateur)
     if not 1024 <= int(port) <= 65535:
         raise ErreurMesure("Le port doit être compris entre 1024 et 65535.")
+    app = creer_app(espace, annotateur, port=int(port))
+    adresse = f"http://127.0.0.1:{int(port)}/#jeton={app.state.jeton}"
+    print(f"Ouvrez cette adresse dans votre navigateur (elle contient un jeton valable pour ce lancement) : {adresse}", flush=True)
     if ouvrir:
-        minuteur = threading.Timer(0.9, lambda: webbrowser.open(f"http://127.0.0.1:{int(port)}/"))
+        minuteur = threading.Timer(0.9, lambda: webbrowser.open(adresse))
         minuteur.daemon = True
         minuteur.start()
     uvicorn.run(app, host=hote, port=int(port), access_log=False, log_level="warning")

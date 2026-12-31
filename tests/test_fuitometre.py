@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -27,7 +28,7 @@ from fuitometre.espace import (
     resume_annotations,
 )
 from fuitometre.extraction import extraire_document
-from fuitometre.rapport import construire_statistiques, generer_rapport
+from fuitometre.rapport import construire_statistiques, generer_rapport, rendre_rapport_html
 from fuitometre.web import creer_app
 from sas import banc
 
@@ -138,10 +139,16 @@ def test_eml_html_et_pdf_sans_texte(tmp_path):
     assert scan.pages == 1
 
 
+def _client(espace, **options):
+    """Test client that behaves like the browser: loopback host, same port, token in the header."""
+    app = creer_app(espace, **options)
+    return TestClient(app, base_url="http://127.0.0.1:8765", headers={"X-Fuitometre-Jeton": app.state.jeton})
+
+
 def test_page_locale_annotation_ajout_retrait_et_relu(tmp_path):
     espace = tmp_path / "espace"
     importer_dossier(EXEMPLES, espace)
-    client = TestClient(creer_app(espace))
+    client = _client(espace)
 
     page = client.get("/")
     assert page.status_code == 200
@@ -667,9 +674,10 @@ def test_connecteur_commande_mesure_un_outil_externe(tmp_path, capsys):
     par_type = {t["type"]: t for t in stats["par_type"]}
     assert par_type["EMAIL"]["non_masquees"] == 0          # the naive tool masks e-mail addresses
     assert par_type["PERSONNE"]["non_masquees"] > 0        # and nothing else
-    assert "masquages_inutiles" not in stats["indicateurs"]
+    assert "masquages_inutiles" not in stats["indicateurs"] and "jetons_produits" not in stats["indicateurs"]
     html_rapport = (espace / "rapports" / "rapport-fuitometre.html").read_text(encoding="utf-8")
-    assert "Masquages inutiles" not in html_rapport and "outil externe" in html_rapport
+    assert "outil externe" in html_rapport and "Restaurations exactes" not in html_rapport
+    assert "mots non annotés modifiés ou supprimés" in html_rapport
 
 
 def test_connecteur_python_et_erreurs(tmp_path, monkeypatch, capsys):
@@ -770,13 +778,13 @@ def test_accord_entre_annotateurs_dans_cli_et_rapport(tmp_path, capsys):
 
 def test_page_locale_enregistre_pour_un_annotateur(tmp_path):
     espace = _espace_demo(tmp_path)
-    client = TestClient(creer_app(espace, annotateur="marie"))
+    client = _client(espace, annotateur="marie")
     assert client.get("/api/etat").json()["annotateur"] == "marie"
     doc = client.get("/api/documents/doc-0001").json()
     assert doc["relu"] is False and doc["entites"] == doc["propositions"]
     assert client.put("/api/documents/doc-0001", json={"entites": [], "relu": True}).status_code == 200
     assert client.get("/api/documents/doc-0001").json()["relu"] is True
-    defaut = TestClient(creer_app(espace))
+    defaut = _client(espace)
     assert defaut.get("/api/documents/doc-0001").json()["entites"] != []   # the default annotator is untouched
 
 
@@ -795,6 +803,7 @@ def test_pages_du_site_francais_et_anglais_sont_coherentes():
     assert noms == {
         "index.html", "pilote.html", "benchmark.html", "securite.html",
         "en/index.html", "en/pilot.html", "en/benchmark.html", "en/security.html",
+        "mentions-legales.html", "en/legal.html",
     }
 
     class Analyse(HTMLParser):
@@ -950,3 +959,322 @@ def test_pack_finance_detecte_ses_identifiants(tmp_path):
     (source / "a.txt").write_text("Contrat n° 2026-0045123.", encoding="utf-8")
     manifeste = importer_dossier(source, tmp_path / "espace", pack="finance")
     assert manifeste["pack"] == "finance" and "BIC" in manifeste["types_proposes"]
+
+
+def test_les_titres_des_cartes_du_site_ont_un_style():
+    css = (RACINE / "site" / "assets" / "styles.css").read_text(encoding="utf-8")
+    assert ".carte-probleme h2" in css and ".carte-probleme .chiffre" in css
+    for nom in ("benchmark.html", "en/benchmark.html"):
+        page = (RACINE / "site" / nom).read_text(encoding="utf-8")
+        assert 'class="chiffre"' in page and "numero-carte" not in page, nom
+
+
+def _doc(texte, *valeurs, type_="PERSONNE"):
+    entites = []
+    for v in valeurs:
+        d = texte.index(v)
+        entites.append({"type": type_, "debut": d, "fin": d + len(v)})
+    return {"id": "d1", "texte": texte, "format": "txt", "entites": entites}
+
+
+def _mesurer(doc, masque):
+    from fuitometre.connecteurs import Connecteur, evalue_connecteur
+
+    return evalue_connecteur([doc], Connecteur("python", "essai", masque))
+
+
+FOND = "Voici le compte rendu de la réunion du lundi matin au siège."
+
+
+def test_une_sortie_invalide_ne_donne_jamais_zero_fuite():
+    from fuitometre.connecteurs import MesureInvalide
+    from fuitometre.rapport import construire_statistiques
+
+    texte = f"{FOND} Marie Dupont a présenté le budget."
+    doc = _doc(texte, "Marie Dupont")
+    for sortie in ("", "   \n", "Error: model unavailable", "Un tout autre texte sans aucun rapport avec l'entrée de départ."):
+        resultat = _mesurer(doc, lambda _t, s=sortie: s)
+        assert resultat["invalides"] == ["d1"], sortie
+    # Le rapport refuse de produire un taux : pas de "0 % de fuite" trompeur.
+    import tempfile
+    from pathlib import Path
+
+    with tempfile.TemporaryDirectory() as tmp:
+        source = Path(tmp) / "src"
+        source.mkdir()
+        (source / "a.txt").write_text(texte, encoding="utf-8")
+        from fuitometre.espace import enregistrer_annotation
+
+        espace = Path(tmp) / "espace"
+        manifeste = importer_dossier(source, espace)
+        enregistrer_annotation(espace, manifeste["documents"][0]["id"], [{"type": "PERSONNE", "debut": texte.index("Marie"), "fin": texte.index("Marie") + 12}], relu=True)
+        with pytest.raises(MesureInvalide):
+            construire_statistiques(espace, connecteur=Connecteur_vide())
+
+
+def Connecteur_vide():
+    from fuitometre.connecteurs import Connecteur
+
+    return Connecteur("python", "vide", lambda _t: "")
+
+
+def test_la_fuite_est_vue_malgre_casse_accents_espaces_et_unicode():
+    cas = [
+        (f"{FOND} Marie Dupont a présenté le budget.", "Marie Dupont", lambda t: t.replace("Marie Dupont", "MARIE DUPONT")),
+        (f"{FOND} Hélène Léger a présenté le budget.", "Hélène Léger", lambda t: t.replace("Hélène Léger", "Helene Leger")),
+        (f"{FOND} Hélène Léger a présenté le budget.", "Hélène Léger", lambda t: t.replace("Hélène", "He\u0301le\u0300ne")),
+        (f"{FOND} Appelez le 06 12 34 56 78 pour confirmer.", "06 12 34 56 78", lambda t: t.replace("06 12 34 56 78", "0612345678")),
+        (f"{FOND} Virement sur FR76 3000 6000 0112 3456 7890 189 demain.", "FR76 3000 6000 0112 3456 7890 189", lambda t: t.replace("FR76 3000 6000 0112 3456 7890 189", "FR7630006000011234567890189")),
+        (f"{FOND} Marie Dupont a présenté le budget.", "Marie Dupont", lambda t: t.replace("Marie Dupont", "Marie\nDupont")),
+        (f"{FOND} Marie Dupont a présenté le budget.", "Marie Dupont", lambda t: t.replace("Marie Dupont", "Marie-Dup-\nont")),
+    ]
+    for texte, valeur, masque in cas:
+        resultat = _mesurer(_doc(texte, valeur), masque)
+        assert not resultat["invalides"], valeur
+        assert len(resultat["fuites"]) == 1, (valeur, masque(texte))
+
+
+def test_pas_de_fausse_fuite_si_le_mot_existe_ailleurs_non_annote():
+    texte = f"{FOND} Jean Dupont habite à Lyon. La société Dupont Frères est une entreprise voisine."
+    doc = _doc(texte, "Jean Dupont")
+    resultat = _mesurer(doc, lambda t: t.replace("Jean Dupont", "[PERSONNE_1]"))
+    assert not resultat["invalides"] and not resultat["fuites"]
+    # La même valeur annotée deux fois, masquée une seule fois : une seule fuite.
+    texte2 = f"{FOND} Marie Dupont ouvre. Puis Marie Dupont conclut."
+    doc2 = _doc(texte2, "Marie Dupont")
+    doc2["entites"].append({"type": "PERSONNE", "debut": texte2.rindex("Marie Dupont"), "fin": texte2.rindex("Marie Dupont") + 12})
+    resultat2 = _mesurer(doc2, lambda t: t.replace("Marie Dupont", "[P]", 1))
+    assert len(resultat2["fuites"][0][1]) == 1
+
+
+def test_un_outil_qui_remplace_par_de_faux_noms_ne_fuit_pas():
+    texte = f"{FOND} Marie Dupont a présenté le budget à Karim Benali."
+    doc = _doc(texte, "Marie Dupont", "Karim Benali")
+    resultat = _mesurer(doc, lambda t: t.replace("Marie Dupont", "Sophie Martin").replace("Karim Benali", "Paul Durand"))
+    assert not resultat["invalides"] and not resultat["fuites"]
+    # Choix assumé : un faux nom qui reprend un mot réel de la valeur d'origine laisse ce mot lisible, donc compte.
+    resultat = _mesurer(_doc(texte, "Marie Dupont"), lambda t: t.replace("Marie Dupont", "Pierre Marie"))
+    assert len(resultat["fuites"]) == 1
+
+
+def test_masquages_inutiles_des_outils_externes_dans_le_rapport(tmp_path):
+    from fuitometre.connecteurs import Connecteur
+    from fuitometre.espace import enregistrer_annotation
+    from fuitometre.rapport import construire_statistiques
+
+    texte = f"{FOND} Marie Dupont a présenté le budget."
+    source = tmp_path / "src"
+    source.mkdir()
+    (source / "a.txt").write_text(texte, encoding="utf-8")
+    espace = tmp_path / "espace"
+    manifeste = importer_dossier(source, espace)
+    d = texte.index("Marie")
+    enregistrer_annotation(espace, manifeste["documents"][0]["id"], [{"type": "PERSONNE", "debut": d, "fin": d + 12}], relu=True)
+    # L'outil masque aussi le mot "budget", qui n'est pas annoté.
+    stats = construire_statistiques(espace, connecteur=Connecteur("python", "x", lambda t: t.replace("Marie Dupont", "[P]").replace("budget", "[X]")))
+    ind = stats["indicateurs"]
+    assert ind["mots_non_annotes"] - ind["mots_non_annotes_conserves"] == 1
+    assert 0 < ind["taux_texte_conserve_pourcent"] < 100
+
+
+def test_serveur_d_annotation_refuse_hote_origine_et_requete_sans_jeton(tmp_path):
+    espace = _espace_demo(tmp_path)
+    app = creer_app(espace, port=8765)
+    jeton = app.state.jeton
+    assert len(jeton) >= 32 and creer_app(espace).state.jeton != jeton   # random, new at each launch
+    bon = {"Host": "127.0.0.1:8765"}
+    client = TestClient(app, base_url="http://127.0.0.1:8765")
+
+    # Host: only the loopback names with the right port (blocks DNS rebinding).
+    for hote in ("evil.example:8765", "127.0.0.1:9999", "127.0.0.1", "192.168.1.5:8765", "localhost.evil.example:8765"):
+        for chemin in ("/", "/api/etat", "/static/annotateur.js"):
+            reponse = client.get(chemin, headers={"Host": hote, "X-Fuitometre-Jeton": jeton})
+            assert reponse.status_code == 403, (hote, chemin)
+    for hote in ("127.0.0.1:8765", "localhost:8765", "[::1]:8765"):
+        assert client.get("/", headers={"Host": hote}).status_code == 200
+
+    # Token: required by every API route, never by the page itself.
+    assert client.get("/", headers=bon).status_code == 200
+    for methode, chemin in (("get", "/api/sante"), ("get", "/api/etat"), ("get", "/api/documents"),
+                            ("get", "/api/documents/doc-0001"), ("put", "/api/documents/doc-0001")):
+        for entetes in (bon, {**bon, "X-Fuitometre-Jeton": "mauvais"}):
+            assert getattr(client, methode)(chemin, headers=entetes).status_code == 401, (chemin, entetes)
+    assert client.get("/api/etat", headers={**bon, "X-Fuitometre-Jeton": jeton}).status_code == 200
+
+    # Origin: a foreign origin is refused even with the token (cross-site request).
+    ok = {**bon, "X-Fuitometre-Jeton": jeton}
+    corps = {"entites": [], "relu": True}
+    assert client.put("/api/documents/doc-0001", json=corps, headers={**ok, "Origin": "https://evil.example"}).status_code == 403
+    assert client.put("/api/documents/doc-0001", json=corps, headers={**ok, "Origin": "null"}).status_code == 403
+    assert client.put("/api/documents/doc-0001", json=corps, headers={**ok, "Origin": "http://127.0.0.1:8765"}).status_code == 200
+
+
+def test_lancement_donne_une_adresse_avec_jeton_et_garde_les_controles_avec_docker(tmp_path, monkeypatch, capsys):
+    import uvicorn
+
+    espace = _espace_demo(tmp_path)
+    lances = []
+    monkeypatch.setattr(uvicorn, "run", lambda app, **kw: lances.append((app, kw)))
+    ouverts = []
+    monkeypatch.setattr("webbrowser.open", lambda url: ouverts.append(url))
+    from fuitometre.web import lancer_annotation
+
+    lancer_annotation(espace, port=8765, hote="0.0.0.0")
+    app, options = lances[0]
+    assert options["host"] == "0.0.0.0"
+    adresse = [ligne for ligne in capsys.readouterr().out.splitlines() if "#jeton=" in ligne]
+    assert adresse and f"#jeton={app.state.jeton}" in adresse[0] and "http://127.0.0.1:8765/" in adresse[0]
+    # Inside a container the controls stay on: a request addressed to another name is refused.
+    client = TestClient(app, base_url="http://127.0.0.1:8765")
+    assert client.get("/api/etat", headers={"Host": "172.17.0.2:8765", "X-Fuitometre-Jeton": app.state.jeton}).status_code == 403
+    assert client.get("/api/etat", headers={"X-Fuitometre-Jeton": app.state.jeton}).status_code == 200
+
+
+def test_la_page_d_annotation_envoie_le_jeton():
+    js = (RACINE / "fuitometre" / "static" / "annotateur.js").read_text(encoding="utf-8")
+    assert "X-Fuitometre-Jeton" in js and "location.hash" in js and "replaceState" in js
+
+
+@pytest.mark.skipif(os.name == "nt", reason="les droits POSIX n'existent pas sous Windows")
+def test_dossiers_en_700_et_fichiers_en_600(tmp_path):
+    import stat
+
+    espace = tmp_path / "parent" / "espace"
+    from fuitometre.demo import executer_demo
+
+    executer_demo(espace)
+    generer_rapport(espace, pdf=True, dpia=True, fictif=True)
+    exporter_jsonl(espace)
+    trouves = list(espace.rglob("*"))
+    assert len(trouves) > 10
+    for chemin in [espace, *trouves]:
+        mode = stat.S_IMODE(chemin.stat().st_mode)
+        assert mode == (0o700 if chemin.is_dir() else 0o600), (chemin.relative_to(tmp_path), oct(mode))
+
+
+def test_avertissement_dossier_synchronise_et_rappel_de_purge(tmp_path, capsys):
+    from fuitometre.espace import avertissement_synchronisation
+
+    for chemin in ("/home/u/OneDrive - Société/espace", "C:/Users/u/Dropbox/espace", "/Users/u/Library/Mobile Documents/com~apple~CloudDocs/e",
+                   "/Users/u/Library/CloudStorage/GoogleDrive-x/e", "/home/u/iCloud Drive/e", "/home/u/Nextcloud/e"):
+        assert avertissement_synchronisation(chemin), chemin
+    for chemin in ("/home/u/dev/espace", "/tmp/espace", "/home/u/boxes/espace"):
+        assert avertissement_synchronisation(chemin) is None, chemin
+
+    source = tmp_path / "src"
+    source.mkdir()
+    (source / "a.txt").write_text("Bonjour Marie Dupont.", encoding="utf-8")
+    espace = tmp_path / "Dropbox" / "espace"
+    capsys.readouterr()
+    assert cli.main(["importer", "--source", str(source), "--espace", str(espace)]) == 0
+    sortie = capsys.readouterr()
+    assert "synchronis" in sortie.err and "Dropbox" in sortie.err
+
+    assert cli.main(["purger", "--espace", str(espace), "--oui"]) == 0
+    assert "sauvegardes" in capsys.readouterr().out
+
+
+def _espace_texte(tmp_path, texte, entites, **options):
+    from fuitometre.espace import enregistrer_annotation
+
+    source = tmp_path / "src"
+    source.mkdir(parents=True, exist_ok=True)
+    (source / "a.txt").write_text(texte, encoding="utf-8")
+    espace = tmp_path / "espace"
+    manifeste = importer_dossier(source, espace, **options)
+    enregistrer_annotation(espace, manifeste["documents"][0]["id"], entites, relu=True)
+    return espace, manifeste
+
+
+def _entites(texte, *valeurs, occurrence=0):
+    resultat = []
+    for v in valeurs:
+        d = -1
+        for _ in range(occurrence + 1):
+            d = texte.index(v, d + 1)
+        resultat.append({"type": "PERSONNE", "debut": d, "fin": d + len(v)})
+    return resultat
+
+
+def test_valeur_annotee_une_fois_mais_presente_ailleurs_est_signalee(tmp_path):
+    texte = "Marie Dupont ouvre la séance. Plus tard, MARIE  DUPONT conclut et Jean Martin écoute."
+    espace, _ = _espace_texte(tmp_path, texte, _entites(texte, "Marie Dupont", "Jean Martin"))
+    stats = construire_statistiques(espace)
+    assert stats["annotation"]["valeurs_non_annotees"] == {"documents": 1, "occurrences": 1}
+    from fuitometre.rapport import textes_limites
+
+    assert any("annotée ailleurs" in x for x in textes_limites(stats))
+    assert any("annotée ailleurs" in r["sujet"] for r in stats["recommandations"])
+    complet = _entites(texte, "Marie Dupont", "Jean Martin") + [{"type": "PERSONNE", "debut": texte.index("MARIE"), "fin": texte.index("MARIE") + 13}]
+    from fuitometre.espace import enregistrer_annotation
+
+    enregistrer_annotation(espace, "doc-0001", complet, relu=True)
+    assert construire_statistiques(espace)["annotation"]["valeurs_non_annotees"] == {"documents": 0, "occurrences": 0}
+
+
+def test_mode_sans_propositions_et_recommandation_pour_le_sas(tmp_path):
+    texte = "Bonjour Marie Dupont, merci de passer au bureau demain matin."
+    e1, m1 = _espace_texte(tmp_path / "a", texte, _entites(texte, "Marie Dupont"), propositions=False)
+    assert m1["propositions"] is False
+    doc = charger_document(e1, "doc-0001")
+    assert doc["propositions"] == []
+    stats = construire_statistiques(e1)
+    assert stats["annotation"]["propositions"] is False
+    assert not any("sans propositions" in r["sujet"] for r in stats["recommandations"])
+
+    e2, m2 = _espace_texte(tmp_path / "b", texte, _entites(texte, "Marie Dupont"))
+    assert m2["propositions"] is True
+    stats2 = construire_statistiques(e2)
+    assert stats2["annotation"]["propositions"] is True
+    assert any("sans propositions" in r["sujet"] for r in stats2["recommandations"])
+    # Pour un outil externe, les propositions du Sas ne sont plus celles de l'outil mesuré.
+    from fuitometre.connecteurs import Connecteur
+
+    externe = construire_statistiques(e2, connecteur=Connecteur("python", "x", lambda t: t.replace("Marie Dupont", "[P]")))
+    assert not any("sans propositions" in r["sujet"] for r in externe["recommandations"])
+    page = rendre_rapport_html(stats2)
+    assert "avec propositions du Sas" in page and "sans propositions" in rendre_rapport_html(stats)
+
+
+def test_le_rapport_dit_comment_l_echantillon_a_ete_choisi(tmp_path, capsys):
+    from fuitometre.rapport import textes_limites
+
+    texte = "Bonjour Marie Dupont, merci de passer au bureau demain matin."
+    for choix, attendu in (("aleatoire", "tiré au hasard"), ("choisi", "choisi par une personne"), (None, "inconnu")):
+        options = {} if choix is None else {"echantillon": choix}
+        espace, manifeste = _espace_texte(tmp_path / (choix or "defaut"), texte, _entites(texte, "Marie Dupont"), **options)
+        assert manifeste["echantillon"] == (choix or "inconnu")
+        stats = construire_statistiques(espace)
+        assert stats["annotation"]["echantillon"] == (choix or "inconnu")
+        assert any(attendu in x for x in textes_limites(stats)), choix
+        assert attendu.split()[0] in rendre_rapport_html(stats) or choix is None
+    with pytest.raises(SystemExit):
+        cli.main(["importer", "--source", str(tmp_path), "--echantillon", "n-importe-quoi"])
+    capsys.readouterr()
+    source = tmp_path / "s2"
+    source.mkdir()
+    (source / "a.txt").write_text(texte, encoding="utf-8")
+    assert cli.main(["importer", "--source", str(source), "--espace", str(tmp_path / "e2"), "--echantillon", "aleatoire", "--sans-propositions"]) == 0
+    assert "Conseil" not in capsys.readouterr().out
+    assert cli.main(["importer", "--source", str(source), "--espace", str(tmp_path / "e3")]) == 0
+    assert "--sans-propositions" in capsys.readouterr().out
+    manifeste = lire_manifeste(tmp_path / "e2")
+    assert manifeste["echantillon"] == "aleatoire" and manifeste["propositions"] is False
+
+
+def test_site_mentions_legales_tarif_et_promesse_nuancee():
+    site = RACINE / "site"
+    for nom in ("mentions-legales.html", "en/legal.html"):
+        page = (site / nom).read_text(encoding="utf-8")
+        assert page.count("[À COMPLÉTER") >= 8, nom          # nothing is invented: the publisher fills them in
+        assert "2 900" in page or "2,900" in page, nom
+    for nom, mot in (("pilote.html", "2 900 €"), ("en/pilot.html", "€2,900")):
+        page = (site / nom).read_text(encoding="utf-8")
+        assert mot in page and "sur devis" not in page.lower().replace("avec un devis", "") and "On quote" not in page, nom
+    for nom in ("index.html", "en/index.html"):
+        page = (site / nom).read_text(encoding="utf-8")
+        assert "Non, jamais" not in page and "No, never" not in page and "<em>Jamais.</em>" not in page and "<em>Never.</em>" not in page, nom
+        fragments = (("un connecteur externe que vous choisissez", "un connecteur qui appelle un service distant") if nom == "index.html"
+                     else ("an external connector you choose", "a connector that calls a remote service"))
+        assert all(f in page for f in fragments), nom
+        assert ("mentions-legales.html" if nom == "index.html" else "en/legal.html") in page

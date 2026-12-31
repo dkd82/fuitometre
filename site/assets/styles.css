@@ -192,7 +192,8 @@ h3 { margin: 0; font-size: 18px; letter-spacing: -.015em; line-height: 1.25; }
 .grille-trois { display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px; }
 .carte-probleme { background: #fff; border: 1px solid var(--trait); border-radius: var(--rayon); padding: 24px 22px 23px; }
 .numero-carte { display: inline-block; color: var(--vert); font-size: 11.5px; font-weight: 800; letter-spacing: .08em; margin-bottom: 16px; }
-.carte-probleme h3 { font-size: 19px; margin-bottom: 8px; }
+.carte-probleme h2, .carte-probleme h3 { font-size: 19px; margin-bottom: 8px; }
+.carte-probleme .chiffre { display: block; color: var(--vert); font-size: 38px; font-weight: 800; line-height: 1.1; margin-bottom: 10px; }
 .carte-probleme p { margin: 0; color: var(--doux); font-size: 14.5px; }
 .citation-cadre {
   margin: 30px 0 0; padding: 20px 24px; border-left: 4px solid var(--accent); background: #fff;

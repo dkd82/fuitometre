@@ -16,7 +16,7 @@ Example:
 """
 from __future__ import annotations
 
-__version__ = "0.1.2"
+__version__ = "0.2.0"
 
 from .espace import (
     AnnotationInvalide,
@@ -67,15 +67,18 @@ __all__ = [
 ]
 
 
-def creer_app(espace):
+def creer_app(espace, annotateur=None, port=8765, jeton=None):
     """Build the local annotation application without importing FastAPI at load time.
 
     Arguments:
         espace: Workspace folder containing the imported documents and their annotations.
+        annotateur: Name of the person annotating.
+        port: Port the browser uses, checked in the ``Host`` header.
+        jeton: Token required by the API; random if omitted (``app.state.jeton``).
 
     Returns:
         FastAPI application serving the local page on the loopback interface only.
     """
     from .web import creer_app as _creer_app
 
-    return _creer_app(espace)
+    return _creer_app(espace, annotateur, port=port, jeton=jeton)

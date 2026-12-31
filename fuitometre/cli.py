@@ -12,7 +12,6 @@ Example:
 from __future__ import annotations
 
 import argparse
-import json
 import sys
 from collections import Counter
 from pathlib import Path
@@ -23,11 +22,14 @@ from .accord import calculer_accord
 from .comparaison import RapportInvalide, comparer_fichiers, rendre_texte
 from .connecteurs import ErreurConnecteur, creer_connecteur
 from .espace import (
+    ECHANTILLONS,
     AucunDocumentImportable,
     ErreurMesure,
     EspaceOccupe,
     ExportIncomplet,
+    _ecrire_json,
     annotateurs_actifs,
+    avertissement_synchronisation,
     exporter_jsonl,
     importer_dossier,
     lire_manifeste,
@@ -62,6 +64,14 @@ def construire_parseur() -> argparse.ArgumentParser:
     imp.add_argument("--source", required=True, help="Dossier local contenant les documents à mesurer")
     imp.add_argument("--espace", default=ESPACE_DEFAUT, help="Espace de travail local (défaut : espace-fuitometre)")
     imp.add_argument("--pack", default="rh", help="Pack de détection du Sas (défaut : rh)")
+    imp.add_argument(
+        "--sans-propositions", action="store_true",
+        help="Ne montrer aucune proposition aux annotateurs (recommandé quand l'outil mesuré est le Sas)",
+    )
+    imp.add_argument(
+        "--echantillon", choices=ECHANTILLONS, default="inconnu",
+        help="Comment l'échantillon a été choisi : aleatoire, choisi (par une personne) ou inconnu (défaut), indiqué dans le rapport",
+    )
     imp.add_argument("--remplacer", action="store_true", help="Remplacer un import existant dans cet espace")
     imp.add_argument(
         "--ocr", action="store_true",
@@ -182,12 +192,23 @@ def _imprimer_import(manifeste: dict, espace: str) -> None:
         print("Aucun document texte n'a pu être importé. Corrigez les points ci-dessus puis relancez l'import.")
 
 
+def _avertir_synchronisation(espace) -> None:
+    """Print a warning when the workspace is in a folder synchronized with a cloud service."""
+    message = avertissement_synchronisation(espace)
+    if message:
+        print(message, file=sys.stderr)
+
+
 def _commande_importer(o) -> int:
     """Run ``importer`` and return 0 if at least one document was imported."""
+    _avertir_synchronisation(o.espace)
     try:
         if o.ocr:
             verifier_ocr()
-        manifeste = importer_dossier(o.source, o.espace, pack=o.pack, remplacer=o.remplacer, ocr=o.ocr)
+        manifeste = importer_dossier(
+            o.source, o.espace, pack=o.pack, remplacer=o.remplacer, ocr=o.ocr,
+            propositions=not o.sans_propositions, echantillon=o.echantillon,
+        )
     except EspaceOccupe as e:
         print(f"Erreur : {e}", file=sys.stderr)
         return 2
@@ -198,6 +219,11 @@ def _commande_importer(o) -> int:
         print(f"Erreur : {e}", file=sys.stderr)
         return 2
     _imprimer_import(manifeste, o.espace)
+    if not o.sans_propositions:
+        print(
+            "Conseil : si l'outil mesuré est le Sas, relisez sans propositions (--sans-propositions) : "
+            "les propositions viennent du Sas lui-même et orientent la relecture."
+        )
     _avertir_sans_modele()
     return 0 if manifeste["documents"] else 1
 
@@ -207,6 +233,7 @@ def _commande_annoter(o) -> int:
     from .web import lancer_annotation
 
     lire_manifeste(o.espace)
+    _avertir_synchronisation(o.espace)
     if o.hote not in ("127.0.0.1", "localhost", "::1"):
         print(
             f"ATTENTION : écoute sur {o.hote}. N'utilisez cette option que dans un conteneur dont le port "
@@ -215,7 +242,7 @@ def _commande_annoter(o) -> int:
         )
     if o.annotateur:
         print(f"Annotateur : {o.annotateur}")
-    print(f"Page locale d'annotation : http://127.0.0.1:{o.port}/")
+    print("Page locale d'annotation, réservée à cette machine.")
     print("Tout reste sur cette machine. Ctrl+C pour arrêter le serveur local.")
     lancer_annotation(o.espace, port=o.port, ouvrir=o.ouvrir, hote=o.hote, annotateur=o.annotateur)
     return 0
@@ -283,6 +310,12 @@ def _commande_rapport(o) -> int:
         f"{t['ic95_pourcent'][0]:.1f} à {t['ic95_pourcent'][1]:.1f} %), "
         f"{t['documents_avec_fuite']} document(s) sur {t['documents']}."
     )
+    manquantes = stats["annotation"]["valeurs_non_annotees"]
+    if manquantes["occurrences"]:
+        print(
+            f"ATTENTION : {manquantes['occurrences']} occurrence(s) d'une valeur annotée ailleurs ne sont pas annotées "
+            f"({manquantes['documents']} document(s)) : la référence est probablement incomplète."
+        )
     if stats["partiel"]:
         print(f"ATTENTION : rapport partiel, {stats['documents']['non_relus']} document(s) non relu(s) exclu(s).")
     print("Aucune valeur réelle ne figure dans le rapport : seuls des agrégats y sont écrits.")
@@ -317,8 +350,7 @@ def _commande_accord(o) -> int:
               f"F1 {pc(t['f1_recouvrement'])}")
     if o.sortie:
         chemin = Path(o.sortie).expanduser()
-        chemin.parent.mkdir(parents=True, exist_ok=True)
-        chemin.write_text(json.dumps(resultat, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        _ecrire_json(chemin, resultat)
         print(f"Accord JSON : {chemin}")
     return 0
 
@@ -333,8 +365,7 @@ def _commande_comparer(o) -> int:
     print(rendre_texte(resultat))
     if o.sortie:
         chemin = Path(o.sortie).expanduser()
-        chemin.parent.mkdir(parents=True, exist_ok=True)
-        chemin.write_text(json.dumps(resultat, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        _ecrire_json(chemin, resultat)
         print(f"Comparaison JSON : {chemin}")
     return 0
 
@@ -385,8 +416,10 @@ def _commande_purger(o) -> int:
         print("Rapports agrégés conservés (aucune valeur réelle) : " + ", ".join(resultat["rapports_conserves"]))
     if resultat["reste"]:
         print("Éléments restants dans l'espace : " + ", ".join(resultat["reste"]))
-    if not o.tout:
-        print("Les exports enregistrés hors de l'espace de travail doivent être supprimés séparément.")
+    print(
+        "La purge ne supprime ni les sauvegardes de cette machine, ni les copies synchronisées (OneDrive, Dropbox, "
+        "iCloud...), ni les exports enregistrés hors de l'espace de travail : supprimez-les séparément."
+    )
     return 0
 
 

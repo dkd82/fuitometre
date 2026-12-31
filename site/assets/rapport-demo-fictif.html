@@ -28,7 +28,9 @@
 <div class="carte"><span>Documents importés</span><strong>5</strong></div>
 <div class="carte"><span>Formats</span><strong>DOCX : 1, EML : 1, PDF : 1, TXT : 2</strong></div>
 <div class="carte"><span>PDF scannés exclus</span><strong>1</strong></div>
-<div class="carte"><span>Pack / détection</span><strong>rh : règles + modèle français</strong></div></div>
+<div class="carte"><span>Pack / détection</span><strong>rh : règles + modèle français</strong></div>
+<div class="carte"><span>Relecture</span><strong>avec propositions du Sas</strong></div>
+<div class="carte"><span>Échantillon</span><strong>choisi, non aléatoire</strong></div></div>
 <h2>Résultats par type de donnée</h2>
 <div class="t"><table>
 <thead><tr><th>Type</th><th>Présentes</th><th>Non masquées</th><th>Protégées</th></tr></thead>
@@ -53,6 +55,7 @@
 <tbody>
 <tr><td>Données annotées présentes</td><td>34</td></tr>
 <tr><td>Données non masquées</td><td>1 (2,9 %)</td></tr>
+<tr><td>Texte non annoté conservé par l'outil</td><td>115 mots sur 115 (100,0 %)</td></tr>
 <tr><td>Masquages inutiles</td><td>0 sur 29 jetons (0,0 %)</td></tr>
 <tr><td>Restaurations exactes</td><td>5 (100,0 %)</td></tr>
 <tr><td>Documents bloqués par le contrôle</td><td>0</td></tr>
@@ -61,10 +64,11 @@
 </table></div>
 <h2>Recommandations</h2>
 <ul><li><strong>Priorité haute.</strong> Type « matricule » : 1 sur 2 occurrence(s) non masquée(s). Ajouter ou corriger une règle de détection (motif ou dictionnaire du pack) pour ce type. Relancer ensuite la mesure sur le même échantillon.</li>
+<li><strong>Priorité moyenne.</strong> Relecture faite avec les propositions du Sas : refaire la relecture sans propositions. Les propositions viennent de l&#x27;outil mesuré et peuvent orienter les annotateurs vers ses propres résultats. Importer à nouveau avec --sans-propositions, relire, puis relancer la mesure.</li>
 <li><strong>Priorité moyenne.</strong> 1 PDF probablement scanné(s) hors périmètre. Passer ces PDF à l&#x27;OCR, les importer à nouveau, puis relancer la mesure.</li>
 <li><strong>Priorité basse.</strong> Échantillon de 5 document(s) : intervalle de confiance large. Pour une précision d&#x27;environ ±5 points dans le cas le plus défavorable, prévoir 385 documents relus ; ±10 points : 97 documents.</li></ul>
 <h2>Méthode</h2>
-<p>Chaque document est annoté manuellement après relecture intégrale. Les entités annotées (positions en caractères, fin exclue) servent de référence. Une donnée annotée compte comme non masquée dès qu'un seul de ses mots reste lisible dans le texte produit par l'outil de masquage mesuré. Un document est compté « avec fuite » dès qu'au moins une de ses données annotées n'est pas entièrement masquée. L'intervalle de confiance est calculé par la méthode de Wilson au seuil de 95 %.</p>
+<p>Chaque document est annoté manuellement après relecture intégrale. Les entités annotées (positions en caractères, fin exclue) servent de référence. Les mots du texte produit par l'outil de masquage sont alignés avec ceux de l'original ; la casse, les accents, la forme Unicode, les espaces et la ponctuation sont ignorés. Une donnée annotée compte comme non masquée dès qu'un seul de ses mots reste lisible à sa place. Une sortie vide, un message d'erreur ou un texte sans rapport avec l'original rend la mesure invalide : aucun taux n'est alors calculé. Un document est compté « avec fuite » dès qu'au moins une de ses données annotées n'est pas entièrement masquée. L'intervalle de confiance est calculé par la méthode de Wilson au seuil de 95 %.</p>
 <p>Le taux par type rapporte le nombre d'occurrences non masquées au nombre d'occurrences annotées. Le taux par format rapporte le nombre de documents avec fuite au nombre de documents analysés de ce format. Un masquage inutile est un jeton qui ne recouvre aucune donnée annotée. La restauration exacte compare le texte masqué puis restauré au texte d'origine, sans appeler de modèle de langage.</p>
 <h2>Limites</h2>
 <ul><li>L&#x27;échantillon est celui qui a été fourni et annoté ; il n&#x27;est pas nécessairement représentatif de l&#x27;ensemble des documents du client. Le taux observé ne peut pas être extrapolé sans plan d&#x27;échantillonnage adapté.</li>
@@ -75,8 +79,10 @@
 <li>Un document bloqué par le contrôle du Sas est conservé dans le dénominateur mais n&#x27;est pas compté comme une fuite, puisqu&#x27;aucun contenu ne part. Les masquages inutiles sont un indicateur de gêne, pas une mesure de fuite.</li>
 <li>Le résultat dépend du pack « rh » et de la version du détecteur (règles + modèle français). Il ne préjuge ni d&#x27;un autre pack, ni d&#x27;une autre version, ni d&#x27;un autre lot de documents.</li>
 <li>La pseudonymisation n&#x27;est pas une anonymisation : le RGPD continue de s&#x27;appliquer. Ce rapport documente un risque résiduel, il ne le supprime pas et ne constitue pas une preuve d&#x27;absence de fuite.</li>
+<li>L&#x27;échantillon a été choisi par une personne et non tiré au hasard : le taux ne se généralise pas à l&#x27;ensemble des documents, il vaut pour ces documents.</li>
+<li>Les annotateurs ont vu les propositions du Sas, qui est aussi l&#x27;outil mesuré : elles ont pu orienter la relecture et faire passer sous silence des oublis communs. Une relecture sans propositions donne une référence indépendante.</li>
 <li>Les PDF probablement scannés doivent être traités par OCR puis importés à nouveau pour entrer dans le périmètre ; ils ne sont pas comptés comme protégés.</li></ul>
 <h2>Traçabilité</h2>
-<p>Version de l'outil : <code>0.1.1</code>. Empreinte SHA-256 du jeu mesuré : <code>d5d28aef604d379f089cfe3a3bfd5cd6ee841a76a6158c089f9207d9c0aa7d46</code>. Deux rapports portant la même empreinte ont été calculés sur le même échantillon relu ; elle ne révèle aucun contenu.</p>
+<p>Version de l'outil : <code>0.2.0</code>. Empreinte SHA-256 du jeu mesuré : <code>d5d28aef604d379f089cfe3a3bfd5cd6ee841a76a6158c089f9207d9c0aa7d46</code>. Deux rapports portant la même empreinte ont été calculés sur le même échantillon relu ; elle ne révèle aucun contenu.</p>
 <p class="pied">Rapport du Fuitomètre. « La fuite ne se suppose pas, elle se mesure. » Ce document est agrégé : il ne contient aucune valeur réelle, aucun identifiant de document, aucun nom de fichier source et aucun exemple de donnée. Il doit être conservé avec le dossier de conformité ; les documents importés, les annotations et les exports doivent être supprimés après la mesure avec la commande de purge.</p>
 </main></body></html>

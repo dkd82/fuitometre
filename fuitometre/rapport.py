@@ -19,12 +19,12 @@ from collections import Counter
 from datetime import date
 from pathlib import Path
 
-from sas.banc import evalue, wilson
+from sas.banc import MOTS_MIN_CONSERVATION, SEUIL_CONSERVATION, evalue, wilson
 from sas.detection import Detecteur
 
 from . import __version__
 from .accord import calculer_accord
-from .connecteurs import Connecteur, creer_connecteur, evalue_connecteur
+from .connecteurs import Connecteur, MesureInvalide, creer_connecteur, evalue_connecteur
 from .espace import (
     ErreurMesure,
     _documents_annotes,
@@ -34,6 +34,7 @@ from .espace import (
     lire_manifeste,
     resoudre_reference,
 )
+from .reference import occurrences_non_annotees
 
 FICHIER_RAPPORT = "rapport-fuitometre.html"
 
@@ -129,6 +130,23 @@ def construire_recommandations(stats: dict) -> list[dict]:
                 "sujet": f"Format {f['format']} : taux de fuite supérieur à la moyenne ({_pc(f['taux_fuite_pourcent'])})",
                 "action": "Vérifier que l'extraction du texte de ce format ne dégrade pas le masquage.",
             })
+    annotation = stats.get("annotation") or {}
+    if est_sas(stats) and annotation.get("propositions", True):
+        recos.append({
+            "priorite": "moyenne",
+            "sujet": "Relecture faite avec les propositions du Sas : refaire la relecture sans propositions",
+            "action": (
+                "Les propositions viennent de l'outil mesuré et peuvent orienter les annotateurs vers ses propres "
+                "résultats. Importer à nouveau avec --sans-propositions, relire, puis relancer la mesure."
+            ),
+        })
+    manquantes = (annotation.get("valeurs_non_annotees") or {}).get("occurrences", 0)
+    if manquantes:
+        recos.append({
+            "priorite": "haute",
+            "sujet": f"{manquantes} occurrence(s) d'une valeur annotée ailleurs mais non annotée ici",
+            "action": "Relire ces documents, annoter les occurrences oubliées, puis relancer la mesure : la référence est incomplète.",
+        })
     d = stats["documents"]
     if d["scannes_exclus"]:
         recos.append({
@@ -217,6 +235,17 @@ def construire_statistiques(
         pack_affiche = externe.nom
         mode_affiche = externe.mode
 
+    ensemble_perdu = (
+        resultat["mots_non_annotes"] >= MOTS_MIN_CONSERVATION
+        and resultat["mots_conserves"] / resultat["mots_non_annotes"] < SEUIL_CONSERVATION
+    )
+    if resultat.get("invalides") or ensemble_perdu:
+        raise MesureInvalide(
+            f"Mesure invalide : pour {len(resultat['invalides'])} document(s) sur {resultat['docs']} (ou sur l'ensemble de l'échantillon), "
+            "la sortie de l'outil n'est pas le texte masqué (sortie vide, message d'erreur ou texte sans rapport avec l'original). "
+            "Aucun taux de fuite n'est calculé : il ne vaudrait pas « sans fuite »."
+        )
+    manquantes = [occurrences_non_annotees(doc["texte"], doc["entites"]) for doc in docs]
     n = resultat["docs"]
     k = len(resultat["fuites"])
     bas, haut = wilson(k, n)
@@ -260,11 +289,15 @@ def construire_statistiques(
         "documents_bloques": resultat["bloques"],
         "documents_avec_alerte": resultat["alertes"],
         "documents_fuites_signalees": resultat["signales"],
+        "mots_non_annotes": resultat["mots_non_annotes"],
+        "mots_non_annotes_conserves": resultat["mots_conserves"],
+        "taux_texte_conserve_pourcent": _pourcent(resultat["mots_conserves"], resultat["mots_non_annotes"]),
     }
     if type_outil != "sas":
         # These indicators describe the Sas only: an external tool has no tokens, restoration or alerts.
         indicateurs = {k: v for k, v in indicateurs.items() if k in (
-            "donnees_presentes", "donnees_non_masquees", "taux_donnees_non_masquees_pourcent")}
+            "donnees_presentes", "donnees_non_masquees", "taux_donnees_non_masquees_pourcent",
+            "mots_non_annotes", "mots_non_annotes_conserves", "taux_texte_conserve_pourcent")}
 
     formats_importes = Counter(meta.get("format", "") for meta in manifeste["documents"])
     stats = {
@@ -276,6 +309,12 @@ def construire_statistiques(
         "date": date.today().isoformat(),
         "connecteur": {"type": type_outil, "nom": pack_affiche},
         "annotation": {
+            "propositions": bool(manifeste.get("propositions", True)),
+            "echantillon": manifeste.get("echantillon", "inconnu"),
+            "valeurs_non_annotees": {
+                "documents": sum(1 for x in manquantes if x),
+                "occurrences": sum(manquantes),
+            },
             "reference": mode_reference,
             "annotateurs_reference": len(noms_reference),
             "annotateurs_actifs": len(actifs),
@@ -404,6 +443,31 @@ def textes_limites(stats: dict) -> list[str]:
             "sont exclus du calcul.",
         )
     annotation = stats.get("annotation") or {}
+    limites.append({
+        "aleatoire": ("L'échantillon a été tiré au hasard : le taux est une estimation pour l'ensemble de documents dont il "
+                      "est issu, avec l'incertitude de l'intervalle de confiance."),
+        "choisi": ("L'échantillon a été choisi par une personne et non tiré au hasard : le taux ne se généralise pas "
+                   "à l'ensemble des documents, il vaut pour ces documents."),
+    }.get(annotation.get("echantillon"), (
+        "Le mode de choix de l'échantillon est inconnu : sans tirage au hasard, le taux ne se généralise pas à "
+        "l'ensemble des documents.")))
+    if annotation.get("propositions", True):
+        if est_sas(stats):
+            limites.append(
+                "Les annotateurs ont vu les propositions du Sas, qui est aussi l'outil mesuré : elles ont pu orienter "
+                "la relecture et faire passer sous silence des oublis communs. Une relecture sans propositions donne une référence indépendante."
+            )
+        else:
+            limites.append("Les annotateurs ont vu des propositions de détection du Sas ; elles ont pu orienter la relecture.")
+    else:
+        limites.append("La relecture a été faite sans propositions : la référence est indépendante de l'outil mesuré.")
+    manquantes = (annotation.get("valeurs_non_annotees") or {}).get("occurrences", 0)
+    if manquantes:
+        limites.append(
+            f"{_entier(manquantes)} occurrence(s) d'une valeur annotée ailleurs dans le même document n'est pas "
+            f"annotée ici, dans {_entier(annotation['valeurs_non_annotees']['documents'])} document(s) : "
+            "la référence est probablement incomplète, ce qui sous-estime le taux de fuite."
+        )
     if annotation.get("reference") == "union":
         limites.append(
             "La référence est l'union des annotations de plusieurs personnes : toute donnée marquée par l'une "
@@ -481,6 +545,18 @@ def _lignes_indicateurs(stats: dict) -> str:
         (f"<tr><td>Données non masquées</td><td>{_entier(ind['donnees_non_masquees'])} "
         f"({_pc(ind['taux_donnees_non_masquees_pourcent'])})</td></tr>"),
     ]
+    if ind.get("mots_non_annotes"):
+        lignes.append(
+            f"<tr><td>Texte non annoté conservé par l'outil</td><td>{_entier(ind['mots_non_annotes_conserves'])} mots sur "
+            f"{_entier(ind['mots_non_annotes'])} ({_pc(ind['taux_texte_conserve_pourcent'])})</td></tr>")
+    if not est_sas(stats):
+        if ind.get("mots_non_annotes"):
+            modifies = ind["mots_non_annotes"] - ind["mots_non_annotes_conserves"]
+            lignes.append(
+                f"<tr><td>Masquages inutiles (mots non annotés modifiés ou supprimés)</td><td>{_entier(modifies)} sur "
+                f"{_entier(ind['mots_non_annotes'])} mots ({_pc(100 - ind['taux_texte_conserve_pourcent'])})</td></tr>")
+        else:
+            lignes.append("<tr><td>Masquages inutiles</td><td>non mesuré</td></tr>")
     if est_sas(stats):
         lignes += [
             (f"<tr><td>Masquages inutiles</td><td>{_entier(ind['masquages_inutiles'])} sur "
@@ -536,6 +612,9 @@ def rendre_rapport_html(stats: dict) -> str:
         ("Formats", formats_txt),
         ("PDF scannés exclus", _entier(d["scannes_exclus"])),
         ("Pack / détection", f"{stats['pack']} : {stats['mode_detection']}"),
+        ("Relecture", "avec propositions du Sas" if (stats.get("annotation") or {}).get("propositions", True) else "sans propositions"),
+        ("Échantillon", {"aleatoire": "tiré au hasard", "choisi": "choisi, non aléatoire"}.get(
+            (stats.get("annotation") or {}).get("echantillon"), "choix inconnu")),
     ]
     cartes = "\n".join(
         f'<div class="carte"><span>{html.escape(label)}</span><strong>{html.escape(str(valeur))}</strong></div>'
@@ -616,7 +695,7 @@ p{{margin:9px 0}}code{{background:#e8efec;border-radius:4px;padding:1px 5px;font
 {_section_accord(stats)}<h2>Recommandations</h2>
 <ul>{_liste_recommandations(stats)}</ul>
 <h2>Méthode</h2>
-<p>Chaque document est annoté manuellement après relecture intégrale. Les entités annotées (positions en caractères, fin exclue) servent de référence. Une donnée annotée compte comme non masquée dès qu'un seul de ses mots reste lisible dans le texte produit par l'outil de masquage mesuré. Un document est compté « avec fuite » dès qu'au moins une de ses données annotées n'est pas entièrement masquée. L'intervalle de confiance est calculé par la méthode de Wilson au seuil de 95 %.</p>
+<p>Chaque document est annoté manuellement après relecture intégrale. Les entités annotées (positions en caractères, fin exclue) servent de référence. Les mots du texte produit par l'outil de masquage sont alignés avec ceux de l'original ; la casse, les accents, la forme Unicode, les espaces et la ponctuation sont ignorés. Une donnée annotée compte comme non masquée dès qu'un seul de ses mots reste lisible à sa place. Une sortie vide, un message d'erreur ou un texte sans rapport avec l'original rend la mesure invalide : aucun taux n'est alors calculé. Un document est compté « avec fuite » dès qu'au moins une de ses données annotées n'est pas entièrement masquée. L'intervalle de confiance est calculé par la méthode de Wilson au seuil de 95 %.</p>
 <p>Le taux par type rapporte le nombre d'occurrences non masquées au nombre d'occurrences annotées. Le taux par format rapporte le nombre de documents avec fuite au nombre de documents analysés de ce format.{_methode_sas(stats)}</p>
 <h2>Limites</h2>
 <ul>{_liste_limites(stats)}</ul>

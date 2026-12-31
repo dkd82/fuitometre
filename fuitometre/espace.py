@@ -60,6 +60,7 @@ TYPES_ANNOTATION = [
     "CLIENT",
     "AUTRE",
 ]
+ECHANTILLONS = ("aleatoire", "choisi", "inconnu")
 MOTIF_TYPE = re.compile(r"^[A-Z][A-Z0-9_]{0,39}$")
 
 
@@ -134,20 +135,65 @@ def _lire_json(chemin: Path):
     return json.loads(chemin.read_text(encoding="utf-8"))
 
 
+def creer_dossier_prive(dossier: Path) -> None:
+    """Create a folder and its missing parents readable by the owner only (mode 700).
+
+    Folders that already exist are left as they are. On Windows the folder inherits
+    the permissions of its parent, so keep the workspace under your own profile.
+    """
+    manquants = []
+    courant = dossier
+    while not courant.exists():
+        manquants.append(courant)
+        courant = courant.parent
+    for chemin in reversed(manquants):
+        chemin.mkdir(exist_ok=True)
+        if os.name != "nt":
+            chemin.chmod(0o700)
+
+
+def proteger_fichier(chemin: Path) -> None:
+    """Make a file readable and writable by its owner only (mode 600), except on Windows."""
+    if os.name != "nt":
+        chemin.chmod(0o600)
+
+
 def _ecrire_json(chemin: Path, donnees) -> None:
     """Write a UTF-8 JSON atomically by replacing the file in a single step."""
-    chemin.parent.mkdir(parents=True, exist_ok=True)
-    temporaire = chemin.with_name(f".{chemin.name}.{uuid.uuid4().hex}.tmp")
-    temporaire.write_text(json.dumps(donnees, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    os.replace(temporaire, chemin)
+    _ecrire_texte(chemin, json.dumps(donnees, ensure_ascii=False, indent=2) + "\n")
 
 
 def _ecrire_texte(chemin: Path, texte: str) -> None:
-    """Write a UTF-8 text file atomically."""
-    chemin.parent.mkdir(parents=True, exist_ok=True)
+    """Write a UTF-8 text file atomically, readable by its owner only."""
+    creer_dossier_prive(chemin.parent)
     temporaire = chemin.with_name(f".{chemin.name}.{uuid.uuid4().hex}.tmp")
     temporaire.write_text(texte, encoding="utf-8")
+    proteger_fichier(temporaire)
     os.replace(temporaire, chemin)
+
+
+SYNCHRONISES = ("onedrive", "dropbox", "icloud", "google drive", "googledrive", "nextcloud", "pcloud", "sync.com",
+                "mobile documents", "cloudstorage", "box sync", "tresorit", "owncloud")
+
+
+def avertissement_synchronisation(espace: str | Path) -> str | None:
+    """Warn when the workspace sits in a folder that a cloud service synchronizes.
+
+    The check is on the names of the folders of the path (OneDrive, Dropbox, iCloud,
+    Google Drive, Nextcloud...). It cannot see a synchronization set up under another name.
+
+    Returns:
+        A sentence for the user, or ``None`` when no synchronized folder is recognized.
+    """
+    parties = [p.casefold() for p in Path(str(espace).replace("\\", "/")).expanduser().parts]
+    for partie in parties:
+        if any(partie.startswith(nom) for nom in SYNCHRONISES):
+            return (
+                "ATTENTION : cet espace de travail est dans un dossier synchronisé (OneDrive, Dropbox, iCloud, Google "
+                "Drive ou équivalent). Vos documents et annotations y seraient copiés vers un service distant et "
+                "dans ses sauvegardes, hors du contrôle de Fuitomètre. Choisissez un dossier local non synchronisé."
+            )
+    return None
 
 
 def lire_manifeste(espace: str | Path, exiger: bool = True) -> dict:
@@ -341,6 +387,8 @@ def importer_dossier(
     remplacer: bool = False,
     detecteur: Detecteur | None = None,
     ocr: bool = False,
+    propositions: bool = True,
+    echantillon: str = "inconnu",
 ) -> dict:
     """Import a local folder and create the Sas proposals for each document.
 
@@ -355,6 +403,10 @@ def importer_dossier(
         remplacer: Allow deleting an existing import in the workspace.
         detecteur: Already loaded detector instance, or ``None`` to create one.
         ocr: Read PDFs without a text layer with the optional local OCR.
+        propositions: ``False`` shows the annotators no proposal (blind review), which keeps
+            the Sas out of the reference when the Sas is the tool measured.
+        echantillon: How the sample was chosen: ``aleatoire``, ``choisi`` (picked by a person)
+            or ``inconnu``. It is stated in the report.
 
     Returns:
         Import manifest, with the selected documents and the flagged files.
@@ -364,6 +416,8 @@ def importer_dossier(
         EspaceOccupe: If the workspace already contains data without ``remplacer``.
         AucunDocumentImportable: If no file in the folder is usable.
     """
+    if echantillon not in ECHANTILLONS:
+        raise ErreurMesure(f"Choix d'échantillon inconnu : {echantillon}. Valeurs possibles : {', '.join(ECHANTILLONS)}.")
     source = Path(source).expanduser().resolve()
     if not source.exists():
         raise ErreurMesure(f"Dossier source introuvable : {source}")
@@ -392,7 +446,7 @@ def importer_dossier(
     if donnees.exists():
         shutil.rmtree(donnees)
     for sous in (SOUS_DOCUMENTS, SOUS_ANNOTATIONS, SOUS_EXPORT):
-        (donnees / sous).mkdir(parents=True, exist_ok=True)
+        creer_dossier_prive(donnees / sous)
 
     if detecteur is None:
         detecteur = Detecteur(pack)
@@ -403,6 +457,8 @@ def importer_dossier(
         "source": str(source),
         "pack": detecteur.pack,
         "mode_detection": detecteur.mode,
+        "propositions": bool(propositions),
+        "echantillon": echantillon,
         "types_proposes": [],
         "documents": [],
         "scannes": [],
@@ -443,14 +499,17 @@ def importer_dossier(
 
         numero += 1
         doc_id = f"doc-{numero:04d}"
-        propositions, avertissements = _detecter_propositions(texte, detecteur)
-        types_proposes.update(e["type"] for e in propositions)
+        if propositions:
+            liste_propositions, avertissements = _detecter_propositions(texte, detecteur)
+        else:
+            liste_propositions, avertissements = [], []
+        types_proposes.update(e["type"] for e in liste_propositions)
         document = {
             "id": doc_id,
             "format": fmt,
             "source": relatif,
             "texte": texte,
-            "propositions": propositions,
+            "propositions": liste_propositions,
             "pages": resultat.pages,
             "pages_vides": resultat.pages_vides,
             "ocr": resultat.ocr,
@@ -459,7 +518,7 @@ def importer_dossier(
         annotation = {
             "id": doc_id,
             "relu": False,
-            "entites": propositions,
+            "entites": liste_propositions,
             "modifie": None,
         }
         _ecrire_json(_chemin_document(espace, doc_id), document)
@@ -472,7 +531,7 @@ def importer_dossier(
             "pages": resultat.pages,
             "pages_vides": resultat.pages_vides,
             "ocr": resultat.ocr,
-            "nb_propositions": len(propositions),
+            "nb_propositions": len(liste_propositions),
             "avertissements": avertissements,
         })
 
