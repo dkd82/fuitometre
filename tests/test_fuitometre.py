@@ -1311,3 +1311,101 @@ def test_le_logo_du_rapport_a_une_taille_explicite_meme_sans_feuille_de_style():
     for chemin in (RACINE / "site/assets/rapport-demo-fictif.html", RACINE / "exemples/fuitometre/rapport-demo-fictif.html"):
         html = chemin.read_text(encoding="utf-8")
         assert '<svg width="40" height="40" viewBox="0 0 64 64"' in html, chemin
+
+
+def test_un_document_court_dont_la_sortie_est_sans_rapport_n_est_jamais_sans_fuite():
+    court = "Appelez Marie Dupont au 0612345678 demain."
+    doc = _doc(court, "Marie Dupont", "0612345678")
+    for sortie in ("Bonjour tout le monde", "Error: model unavailable", "Le budget est approuvé", "ok merci"):
+        resultat = _mesurer(doc, lambda _t, s=sortie: s)
+        assert resultat["invalides"] == ["d1"], sortie
+    # Un document court correctement masqué reste valide, et sans fuite.
+    bon = _mesurer(doc, lambda t: t.replace("Marie Dupont", "[PERSONNE_1]").replace("0612345678", "[TEL_1]"))
+    assert not bon["invalides"] and not bon["fuites"]
+    # Un document entièrement annoté, correctement masqué, reste valide.
+    tout = "Marie Dupont 0612345678"
+    entier = _mesurer(_doc(tout, "Marie Dupont", "0612345678"), lambda t: "[PERSONNE_1] [TEL_1]")
+    assert not entier["invalides"] and not entier["fuites"]
+    # Entièrement annoté et sortie sans rapport : non vérifiable.
+    assert _mesurer(_doc(tout, "Marie Dupont", "0612345678"), lambda t: "Bonjour tout le monde")["invalides"] == ["d1"]
+    # Un document court dont la valeur reste lisible garde sa fuite.
+    assert len(_mesurer(doc, lambda t: t.replace("0612345678", "[TEL_1]"))["fuites"]) == 1
+
+
+@pytest.mark.parametrize("original, sortie", [
+    ("06 12 34 56 78", "+33 6 12 34 56 78"),
+    ("06 12 34 56 78", "+33612345678"),
+    ("06 12 34 56 78", "0033 6 12 34 56 78"),
+    ("06 12 34 56 78", "0033612345678"),
+    ("06 12 34 56 78", "06.12.34.56.78"),
+    ("06 12 34 56 78", "+33 (0)6 12 34 56 78"),
+    ("+33 6 12 34 56 78", "0612345678"),
+    ("+33612345678", "06 12 34 56 78"),
+    ("0033 6 12 34 56 78", "06 12 34 56 78"),
+])
+def test_un_meme_numero_francais_est_reconnu_sous_toutes_ses_formes(original, sortie):
+    texte = f"{FOND} Appelez le {original} pour confirmer."
+    resultat = _mesurer(_doc(texte, original), lambda t: t.replace(original, sortie))
+    assert not resultat["invalides"]
+    assert len(resultat["fuites"]) == 1, sortie
+
+
+def test_un_autre_numero_n_est_pas_une_fuite():
+    texte = f"{FOND} Appelez le 06 12 34 56 78 pour confirmer."
+    for autre in ("+33 1 98 76 54 32", "09 87 65 43 21", "[TEL_1]"):
+        resultat = _mesurer(_doc(texte, "06 12 34 56 78"), lambda t, a=autre: t.replace("06 12 34 56 78", a))
+        assert not resultat["fuites"], autre
+
+
+def test_un_mot_de_la_valeur_ajoute_ailleurs_dans_la_sortie_est_une_fuite():
+    texte = f"{FOND} Marie Dupont a présenté le budget."
+    doc = _doc(texte, "Marie Dupont")
+    fuite = _mesurer(doc, lambda t: t.replace("Marie Dupont", "[PERSONNE_1]") + " Dupont")
+    assert not fuite["invalides"] and len(fuite["fuites"]) == 1
+    # Un homonyme déjà présent dans le texte d'origine n'est pas compté.
+    avec_homonyme = f"{FOND} Marie Dupont a présenté le budget de la société Dupont Frères."
+    doc2 = _doc(avec_homonyme, "Marie Dupont")
+    propre = _mesurer(doc2, lambda t: t.replace("Marie Dupont", "[PERSONNE_1]"))
+    assert not propre["fuites"]
+    # Mais un exemplaire de plus que ceux d'origine l'est.
+    de_trop = _mesurer(doc2, lambda t: t.replace("Marie Dupont", "[PERSONNE_1]") + " Dupont")
+    assert len(de_trop["fuites"]) == 1
+    # Un faux nom différent ajouté ailleurs n'est pas une fuite.
+    autre = _mesurer(doc, lambda t: t.replace("Marie Dupont", "[PERSONNE_1]") + " Durand")
+    assert not autre["fuites"]
+
+
+def test_un_rapport_refuse_renomme_l_ancien_avec_sa_date(tmp_path, capsys):
+    from fuitometre.connecteurs import MesureInvalide
+    from fuitometre.espace import enregistrer_annotation
+
+    texte = f"{FOND} Marie Dupont a présenté le budget."
+    source = tmp_path / "src"
+    source.mkdir()
+    (source / "a.txt").write_text(texte, encoding="utf-8")
+    espace = tmp_path / "espace"
+    manifeste = importer_dossier(source, espace)
+    d = texte.index("Marie")
+    enregistrer_annotation(espace, manifeste["documents"][0]["id"], [{"type": "PERSONNE", "debut": d, "fin": d + 12}], relu=True)
+    premier = generer_rapport(espace, pdf=False)
+    html, js = Path(premier["html"]), Path(premier["json"])
+    ancien = html.read_text(encoding="utf-8")
+    for f in (html, js):
+        os.utime(f, (1_699_963_200, 1_699_963_200))  # 14 novembre 2023, midi UTC
+    with pytest.raises(MesureInvalide) as erreur:
+        generer_rapport(espace, connecteur=Connecteur_vide())
+    # Aucun fichier au nom du rapport : l'ancien ne peut plus passer pour le résultat.
+    assert not html.exists() and not js.exists()
+    archives = sorted(p.name for p in html.parent.iterdir())
+    assert any("ANCIEN-20231114" in n and n.endswith(".html") for n in archives), archives
+    assert any("ANCIEN-20231114" in n and n.endswith(".json") for n in archives), archives
+    archive = next(p for p in html.parent.iterdir() if p.suffix == ".html")
+    assert archive.read_text(encoding="utf-8") == ancien
+    assert len(erreur.value.archives) == 2
+    # La ligne de commande le dit clairement.
+    generer_rapport(espace)  # nouveau rapport valable
+    code = cli.main(["rapport", "--espace", str(espace), "--connecteur", f"cmd:{sys.executable} -c pass"])
+    sortie = capsys.readouterr()
+    assert code == 2
+    assert "renommé" in sortie.err and "ANCIEN" in sortie.err and "ne correspond plus" in sortie.err
+    assert not html.exists()

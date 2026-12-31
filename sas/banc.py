@@ -31,9 +31,16 @@ from .jeu import genere
 PARTICULES = {"des", "les", "rue", "place", "avenue", "chemin", "allée", "bis"}
 # Below this share of the unannotated words kept, the output is not the masked text of the input.
 SEUIL_CONSERVATION = 0.5
-# Fewer unannotated words than this: the share kept says nothing.
+# Fewer unannotated words than this: the share kept says nothing. The output must then keep at least one
+# of them (or, when everything was annotated, contain no ordinary word of its own), else it is not verifiable.
 MOTS_MIN_CONSERVATION = 10
 LONGUEUR_MIN_COMPACT = 5
+# Words that are not counted when a tool adds them somewhere else in its output.
+MOTS_OUTILS = {"dos", "van", "von", "del", "der", "den", "bin", "ben", "ibn", "aux", "sur", "par", "pour", "dans", "avec", "une", "est"}
+# A French phone number, in any of its written forms: 06…, +33 6…, +33 (0)6…, 0033 6…, with or without separators.
+TELEPHONE_FR = re.compile(
+    r"(?<!\d)(?:(?:\+|00)\s?33[\s.\-]*(?:\(0\)[\s.\-]*)?0?|0)[\s.\-]*([1-9])((?:[\s.\-/\u00a0\u202f]*\d){8})(?!\d)"
+)
 
 
 def plier(s: str) -> str:
@@ -47,9 +54,19 @@ def _jetons(texte: str) -> list[tuple[str, int, int]]:
     return [(plier(m.group()), m.start(), m.end()) for m in re.finditer(r"\w+", texte)]
 
 
+def numeros_canoniques(s: str) -> str:
+    """Rewrite every French phone number of a text in its national form ``0612345678``."""
+    return TELEPHONE_FR.sub(lambda m: "0" + m.group(1) + re.sub(r"\D", "", m.group(2)), s)
+
+
 def _compact(s: str) -> str:
-    """Letters and digits only, folded: ignores spaces, punctuation and line breaks."""
-    return "".join(c for c in plier(s) if c.isalnum() or c == "\x00")
+    """Letters and digits only, folded: ignores spaces, punctuation, line breaks and the way a French number is written."""
+    return "".join(c for c in plier(numeros_canoniques(s)) if c.isalnum() or c == "\x00")
+
+
+def _mot_ordinaire(m: str) -> bool:
+    """A word that cannot be a mask: letters only, at least four, not in capitals."""
+    return m.isalpha() and len(m) >= 4 and not m.isupper()
 
 
 def analyse_sortie(texte: str, entites: list[dict], sortie: str) -> dict:
@@ -93,12 +110,32 @@ def analyse_sortie(texte: str, entites: list[dict], sortie: str) -> dict:
     resultat["conserves"] = sum(i in apparies for i in libres)
     if len(libres) >= MOTS_MIN_CONSERVATION and resultat["conserves"] / len(libres) < SEUIL_CONSERVATION:
         return {**resultat, "valide": False}
+    if 0 < len(libres) < MOTS_MIN_CONSERVATION and not resultat["conserves"]:
+        return {**resultat, "valide": False}  # a short text: none of its words is in the output, so it is "not verifiable"
+    if not libres:
+        connus = {j[0] for j in orig}
+        if any(_mot_ordinaire(m.group()) and plier(m.group()) not in connus for m in re.finditer(r"\w+", sortie)):
+            return {**resultat, "valide": False}  # everything was annotated, yet the output is made of ordinary words of its own
     perdue = [False] * len(ents)
     particules = {plier(p) for p in PARTICULES}  # same exclusions as before: "du" or "dos" left in clear count
     for i, e in enumerate(qui):
         if e is not None and i in apparies and len(orig[i][0]) >= 2 and orig[i][0] not in particules:
             perdue[e] = True
             resultat["mots"].add(orig[i][0])
+    # A word of an annotated value that the tool added somewhere else in its output.
+    deja = Counter(orig[i][0] for e, i in ((e, i) for i, e in enumerate(qui) if e is not None) if i in apparies and perdue[e])
+    libres_orig = Counter(orig[i][0] for i in libres)
+    en_sortie = Counter(sortants)
+    for k, e in enumerate(ents):
+        for i, q in enumerate(qui):
+            m = orig[i][0]
+            if q != k or perdue[k] or len(m) < 3 or m in particules or m in MOTS_OUTILS or TELEPHONE_FR.search(texte[e["debut"]:e["fin"]]):
+                continue
+            if en_sortie[m] - libres_orig[m] - deja[m] > 0:
+                perdue[k] = True
+                deja[m] += 1
+                resultat["mots"].add(m)
+                break
     # Values written differently, or split: letters and digits only.
     idee, pos = "", 0
     for e in ents:
