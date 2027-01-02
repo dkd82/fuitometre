@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2027-01-02
+
 ### Added
 
 - `fuites` command: a local list of the values a masking tool left readable, for the technician. It accepts `--connecteur` like `rapport` and applies exactly the same leak rule (one shared function, a test checks the totals). Each leak gives its type, value, short context and document, and a cause only when it can be shown (no rule covers the value, partial detection, word added elsewhere, other written form), otherwise "to examine". Similar cases are grouped with a generic track (dictionary, pattern or setting); the tool is never modified. The file contains real values: it stays in `donnees/fuites/`, starts with a visible warning, is never read by the report and is removed by `purger`. The console and the logs show counters only.
@@ -101,7 +103,8 @@ Initial release of the local residual leak measurement tool.
 - Compatibility aliases for `python -m sas.mesure` and `sas.mesure.*`.
 - French and English documentation, Apache-2.0 license and contribution files.
 
-[Unreleased]: https://github.com/dkd82/fuitometre/compare/v0.2.1...HEAD
+[Unreleased]: https://github.com/dkd82/fuitometre/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/dkd82/fuitometre/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/dkd82/fuitometre/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/dkd82/fuitometre/compare/v0.1.2...v0.2.0
 [0.1.2]: https://github.com/dkd82/fuitometre/compare/v0.1.1...v0.1.2
