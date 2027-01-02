@@ -12,6 +12,7 @@ Example:
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 from collections import Counter
 from pathlib import Path
@@ -19,7 +20,7 @@ from pathlib import Path
 from sas.detection import modele_disponible
 
 from .accord import calculer_accord
-from .comparaison import RapportInvalide, comparer_fichiers, rendre_texte
+from .comparaison import AttestationRefusee, RapportInvalide, comparer_fichiers, rendre_texte
 from .connecteurs import ErreurConnecteur, creer_connecteur
 from .espace import (
     ECHANTILLONS,
@@ -130,6 +131,10 @@ def construire_parseur() -> argparse.ArgumentParser:
     cmp_.add_argument("--avant", required=True, help="Rapport JSON de la mesure précédente")
     cmp_.add_argument("--apres", required=True, help="Rapport JSON de la mesure récente")
     cmp_.add_argument("--sortie", default=None, help="Écrire aussi la comparaison au format JSON")
+    cmp_.add_argument(
+        "--nouvel-echantillon", action="store_true",
+        help="Déclarer qu'aucun document de la mesure récente n'a servi à corriger l'outil (déclaration non vérifiée, refusée si l'empreinte est identique)",
+    )
 
     dem = sous.add_parser(
         "demo",
@@ -370,6 +375,8 @@ def _commande_fuites(o) -> int:
     print(f"{len(liste['groupes'])} groupe(s) de cas semblables, avec une piste générique pour chacun.")
     print(f"Liste détaillée : {liste['fichier_md']}")
     print("ATTENTION : ce fichier contient des valeurs réelles. Il reste dans donnees/ et est supprimé par « purger ».")
+    if os.name == "nt":
+        print("Sous Windows, ce fichier n'est pas forcément réservé à votre compte : il hérite des droits du dossier parent.")
     return 0
 
 
@@ -409,8 +416,8 @@ def _commande_accord(o) -> int:
 def _commande_comparer(o) -> int:
     """Run ``comparer`` on two aggregated JSON reports."""
     try:
-        resultat = comparer_fichiers(o.avant, o.apres)
-    except RapportInvalide as e:
+        resultat = comparer_fichiers(o.avant, o.apres, nouvel_echantillon=o.nouvel_echantillon)
+    except (RapportInvalide, AttestationRefusee) as e:
         print(f"Comparaison refusée : {e}", file=sys.stderr)
         return 2
     print(rendre_texte(resultat))

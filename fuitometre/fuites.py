@@ -19,6 +19,8 @@ Example:
 """
 from __future__ import annotations
 
+import html
+import json
 import re
 from collections import Counter
 from pathlib import Path
@@ -30,7 +32,9 @@ from .rapport import mesurer_espace
 AVERTISSEMENT = (
     "ATTENTION : ce fichier contient des valeurs réelles (données personnelles non masquées). "
     "Il reste sur ce poste, dans le dossier donnees/ de l'espace, ne le diffusez pas et supprimez-le "
-    "avec « purger » une fois les corrections faites. Il n'entre jamais dans le rapport."
+    "avec « purger » une fois les corrections faites. Il n'entre jamais dans le rapport. "
+    "Sous Windows, les droits réservés au propriétaire (mode 600) ne s'appliquent pas : le fichier hérite des droits "
+    "du dossier parent et n'est pas forcément protégé ; gardez l'espace dans votre profil utilisateur."
 )
 FICHIER_MD = "fuites.md"
 FICHIER_JSON = "fuites.json"
@@ -97,6 +101,16 @@ def _contexte(texte: str, debut: int, fin: int) -> str:
     avant = texte[max(0, debut - LARGEUR_CONTEXTE):debut]
     apres = texte[fin:fin + LARGEUR_CONTEXTE]
     return re.sub(r"\s+", " ", f"{avant}>>{texte[debut:fin]}<<{apres}").strip()
+
+
+def sur(texte: str) -> str:
+    """Render untrusted text for the Markdown file: on one line, escaped, between quotes and backticks.
+
+    Line breaks and control characters become visible escapes, HTML characters and backticks become
+    entities, so that a value or a file name can neither add HTML, nor break the structure of the file,
+    nor start a line with ``=``, ``+``, ``-`` or ``@``.
+    """
+    return "`" + html.escape(json.dumps(texte, ensure_ascii=False), quote=False).replace("`", "&#96;") + "`"
 
 
 def lister_fuites(
@@ -185,14 +199,14 @@ def rendre_md(liste: dict) -> str:
     ]
     for g in liste["groupes"]:
         l += [
-            f"- **{g['type']}** : {g['nombre']} cas dans {g['documents']} document(s), forme `{g['forme']}`. "
+            f"- **{g['type']}** : {g['nombre']} cas dans {g['documents']} document(s), forme {sur(g['forme'])}. "
             + f"{g['cause_texte']} Piste : {g['piste']} ({', '.join(g['fuites'])})"
         ]
     l += ["", "## Détail", ""]
     for f in liste["fuites"]:
         l += [
             f"### {f['numero']} · {f['type']}", "",
-            f"- Valeur : `{f['valeur']}`", f"- Contexte : {f['contexte']}", f"- Document : {f['document']}",
+            f"- Valeur : {sur(f['valeur'])}", f"- Contexte : {sur(f['contexte'])}", f"- Document : {sur(f['document'])}",
             f"- Cause : {f['cause_texte']}", "",
         ]
     l += ["Fuitomètre ne modifie jamais l'outil de masquage : ces pistes sont à appliquer par vous, dans votre outil.", ""]

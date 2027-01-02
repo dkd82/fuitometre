@@ -45,10 +45,10 @@ Ne marquez pas les mots ordinaires (« bonjour », « contrat », « service »)
 
 ## Après une correction
 
-`fuitometre fuites --espace …` (avec le même `--connecteur` que `rapport`) écrit en local la liste des valeurs non masquées, avec un court contexte et une piste générique pour le technicien. Elle contient des valeurs réelles : gardez-la sur ce poste, la purge la supprime. Une fois l'outil corrigé :
+`fuitometre fuites --espace …` (avec le même `--connecteur` que `rapport`) écrit en local la liste des valeurs non masquées, avec un court contexte et une piste générique pour le technicien. Elle contient des valeurs réelles : gardez-la sur ce poste, la purge la supprime. Sous Windows, les droits réservés au propriétaire (mode 600) ne s'appliquent pas : le fichier peut ne pas être protégé des autres comptes ; gardez l'espace dans votre profil utilisateur. Une fois l'outil corrigé :
 
 1. **Même échantillon** : mesurer de nouveau pour vérifier que les fuites connues sont corrigées. Cela ne prouve pas que le taux a baissé en général, puisque l'outil a été réglé sur ces documents.
-2. **Nouvel échantillon, jamais utilisé pour corriger l'outil** : le mesurer pour estimer le nouveau taux. Fuitomètre ne peut pas vérifier que l'échantillon est vraiment nouveau : c'est à vous de l'attester.
+2. **Nouvel échantillon, jamais utilisé pour corriger l'outil** : le mesurer pour estimer le nouveau taux. Fuitomètre ne peut pas vérifier que l'échantillon est vraiment nouveau : des empreintes différentes disent seulement que quelque chose diffère (document ajouté ou retiré, annotation corrigée). Par défaut `comparer` indique « échantillons différents, recouvrement inconnu ». Avec `comparer --nouvel-echantillon`, vous déclarez qu'aucun document n'a servi à corriger l'outil ; le résultat précise que c'est une déclaration non vérifiée, et l'option est refusée si les empreintes sont identiques.
 
 `comparer` dit ce que chaque cas permet de conclure.
 

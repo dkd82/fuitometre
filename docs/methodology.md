@@ -34,7 +34,7 @@ Only annotated direct data is counted. Indirect data such as salary, a rare job 
 Re-measuring on the same documents and measuring new documents do not answer the same question:
 
 - **Same sample**: checks that the known leaks are fixed. A better result is not a general proof, because the tool was tuned on those very documents.
-- **New sample, never used to correct the tool**: estimates the new rate, with its confidence interval. Fuitomètre cannot check that the sample was never used to correct the tool; the person in charge attests it.
+- **New sample, never used to correct the tool**: estimates the new rate, with its confidence interval. Fuitomètre cannot check that the sample was never used to correct the tool. Different fingerprints do not prove it either: adding or removing a document, or correcting an annotation, also changes the fingerprint. `comparer` therefore reads "different samples, overlap unknown" unless the person in charge declares `--nouvel-echantillon`, which is recorded as a declaration, not verified, and refused when the fingerprints are identical.
 
 `comparer` reads the sample fingerprints and states which case applies. The `fuites` command lists the unmasked values locally with the same rule as the report; its file contains real values and stays in `donnees/`.
 

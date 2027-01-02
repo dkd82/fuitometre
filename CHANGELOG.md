@@ -14,6 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - After a correction, the method is now: (a) same sample to check that the known leaks are fixed, (b) a new sample never used to correct, to estimate the new rate. Recommendations say so, and `comparer` states what each case allows to conclude; a better result on the same sample is never presented as a general proof.
+- `comparer` no longer takes different fingerprints as proof of a new sample (adding or removing a document, or correcting an annotation, also changes the fingerprint): by default the result reads "different samples, overlap unknown" and is never a general proof. New option `--nouvel-echantillon`: the user declares that no document served to correct the tool; the result states it is a declaration not checked by the tool, and the option is refused when the fingerprints are identical.
+- The `fuites` file is rendered safely (values and file names are escaped and kept on one line, so HTML, line breaks or a leading `=`, `+`, `-`, `@` cannot alter it), and its warning and the documentation say that the owner-only mode (600) does not apply on Windows.
 - README, guides and pilot page (French and English) state that Fuitomètre does not sell a masking tool and that the Sas is only an example.
 
 ## [0.2.1] - 2026-12-31
