@@ -1271,7 +1271,9 @@ def test_site_mentions_legales_tarif_et_promesse_nuancee():
         assert "2 900" in page or "2,900" in page, nom
     for nom, mot in (("pilote.html", "2 900 €"), ("en/pilot.html", "€2,900")):
         page = (site / nom).read_text(encoding="utf-8")
-        assert mot in page and "sur devis" not in page.lower().replace("avec un devis", "") and "On quote" not in page, nom
+        # Le tarif de base est affiché ; seule l'option (réglage, contre-mesure) est sur devis.
+        hors_option = page.replace("En option, sur devis : aide au réglage", "").replace("Optional, on quote: help tuning", "")
+        assert mot in page and "sur devis" not in hors_option.lower().replace("avec un devis", "") and "On quote" not in hors_option, nom
     for nom in ("index.html", "en/index.html"):
         page = (site / nom).read_text(encoding="utf-8")
         assert "Non, jamais" not in page and "No, never" not in page and "<em>Jamais.</em>" not in page and "<em>Never.</em>" not in page, nom
@@ -1848,9 +1850,125 @@ def test_pages_pilote_ne_vend_pas_de_masqueur_dans_ce_que_le_diagnostic_n_est_pa
         avant = html_page[:html_page.index(debut)]
         section = html_page[html_page.index(debut):html_page.index(fin)]
         assert phrase in section and phrase not in avant, page
-        # Le long point est coupé en deux : l'empreinte d'un côté, la contre-mesure de l'autre.
-        livrables = avant[avant.index("titre-livrables"):]
+        # Le long point est coupé en deux : l'empreinte reste livrée, la contre-mesure devient une option sur devis.
+        livrables = avant[avant.index("titre-livrables"):avant.index("titre-besoins")]
         puces = re.findall(r"<li>(.*?)</li>", livrables, re.DOTALL)
-        assert all(len(p) < 360 for p in puces), [len(p) for p in puces]
+        assert all(len(p) < 300 for p in puces), [len(p) for p in puces]
         assert sum("mpreinte" in p or "ingerprint" in p for p in puces) == 1
-        assert any(("même échantillon" in p or "same sample" in p) for p in puces)
+        assert not any(("contre-mesure" in p or "counter-measure" in p or "counter-measurement" in p) for p in puces)
+        # La méthode garde l'explication sur les deux échantillons.
+        methode = avant[avant.index("titre-deroule"):avant.index("titre-livrables")]
+        assert ("même échantillon" in methode and "nouvel échantillon" in methode) or ("same sample" in methode and "new sample" in methode)
+        # Sous le tarif : l'option sur devis.
+        tarif = html_page[html_page.index("titre-tarif"):]
+        assert ("En option, sur devis : aide au réglage de votre outil, puis contre-mesure sur un nouvel échantillon relu." in tarif) or (
+            "Optional, on quote: help tuning your tool, then a counter-measurement on a new reviewed sample." in tarif)
+
+
+# --- confidentialité des erreurs d'un connecteur py: ----------------------------------------------------------------
+
+NOM_FICTIF = "Jean Fictif-Dupond"
+ADRESSE_FICTIVE = "12 rue Imaginaire"
+
+
+def _ecrire_module(tmp_path, monkeypatch, nom, code):
+    (tmp_path / f"{nom}.py").write_text(code, encoding="utf-8")
+    monkeypatch.syspath_prepend(str(tmp_path))
+    monkeypatch.chdir(tmp_path)
+
+
+def _espace_avec_anciens_resultats(tmp_path):
+    from fuitometre.fuites import lister_fuites
+
+    espace = _espace_fuites(tmp_path)
+    lister_fuites(espace, connecteur=_outil_fuites())
+    generer_rapport(espace, connecteur=_outil_fuites())
+    return espace
+
+
+def _verifier_sans_contenu(sortie, caplog):
+    for secret in (NOM_FICTIF, "Fictif-Dupond", ADRESSE_FICTIVE, "Imaginaire"):
+        assert secret not in sortie.out and secret not in sortie.err, secret
+        assert secret not in caplog.text, secret
+    assert "Traceback" not in sortie.err and "Traceback" not in sortie.out
+
+
+def _verifier_archives(espace, commande):
+    """Le résultat de la commande refusée est renommé ; celui de l'autre commande n'est pas touché."""
+    fuites = espace / "donnees" / "fuites"
+    rapports = espace / "rapports"
+    if commande == "fuites":
+        assert not (fuites / "fuites.md").exists() and not (fuites / "fuites.json").exists()
+        assert any("ANCIEN" in p.name for p in fuites.iterdir())
+    else:
+        assert not (rapports / "rapport-fuitometre.html").exists() and not (rapports / "rapport-fuitometre.json").exists()
+        assert any("ANCIEN" in p.name for p in rapports.iterdir())
+
+
+@pytest.mark.parametrize("commande", ["fuites", "rapport"])
+def test_exception_d_un_connecteur_python_n_affiche_ni_message_ni_trace(tmp_path, monkeypatch, capsys, caplog, commande):
+    _ecrire_module(tmp_path, monkeypatch, "connecteur_hostile", f'def masque(t):\n    raise ValueError("{NOM_FICTIF} habite {ADRESSE_FICTIVE}")\n')
+    espace = _espace_avec_anciens_resultats(tmp_path)
+    capsys.readouterr()
+    with caplog.at_level("DEBUG"):
+        code = cli.main([commande, "--espace", str(espace), "--connecteur", "py:connecteur_hostile:masque"])
+    sortie = capsys.readouterr()
+    assert code == 2
+    _verifier_sans_contenu(sortie, caplog)
+    assert "connecteur_hostile:masque" in sortie.err and "ValueError" in sortie.err     # seulement la fonction et le type
+    assert "renommé" in sortie.err
+    _verifier_archives(espace, commande)
+
+
+def test_erreur_connecteur_sans_message_d_origine_ni_contexte(tmp_path, monkeypatch):
+    import traceback
+
+    from fuitometre.connecteurs import ErreurConnecteur, creer_connecteur
+
+    _ecrire_module(tmp_path, monkeypatch, "connecteur_hostile2", f'def masque(t):\n    raise RuntimeError("{NOM_FICTIF}")\n\ndef quitte(t):\n    raise SystemExit("{NOM_FICTIF}")\n')
+    for fonction, type_attendu in (("masque", "RuntimeError"), ("quitte", "SystemExit")):
+        connecteur = creer_connecteur(f"py:connecteur_hostile2:{fonction}")
+        with pytest.raises(ErreurConnecteur) as erreur:
+            connecteur.masque("texte")
+        assert type_attendu in str(erreur.value) and NOM_FICTIF not in str(erreur.value)
+        assert erreur.value.__suppress_context__ is True                          # from None
+        assert NOM_FICTIF not in "".join(traceback.format_exception(erreur.value))
+
+
+@pytest.mark.parametrize("commande", ["fuites", "rapport"])
+@pytest.mark.parametrize("code_module", [
+    f'raise RuntimeError("{NOM_FICTIF} habite {ADRESSE_FICTIVE}")\n',
+    f'def masque(t):\n    return t\nraise KeyError("{NOM_FICTIF}")\n',
+    f'x = ("{NOM_FICTIF}"\n',                                      # erreur de syntaxe : le message cite la ligne
+    f'import sys\nsys.exit("{NOM_FICTIF}")\n',
+])
+def test_echec_du_chargement_du_module_n_affiche_aucun_contenu(tmp_path, monkeypatch, capsys, caplog, commande, code_module):
+    _ecrire_module(tmp_path, monkeypatch, "connecteur_casse", code_module)
+    espace = _espace_avec_anciens_resultats(tmp_path)
+    capsys.readouterr()
+    with caplog.at_level("DEBUG"):
+        code = cli.main([commande, "--espace", str(espace), "--connecteur", "py:connecteur_casse:masque"])
+    sortie = capsys.readouterr()
+    assert code == 2
+    _verifier_sans_contenu(sortie, caplog)
+    assert "connecteur_casse" in sortie.err and "renommé" in sortie.err
+    _verifier_archives(espace, commande)
+
+
+@pytest.mark.parametrize("commande, cible", [("fuites", "fuitometre.fuites.mesurer_espace"), ("rapport", "fuitometre.rapport.evalue")])
+def test_erreur_inattendue_n_affiche_aucun_contenu_et_archive(tmp_path, monkeypatch, capsys, caplog, commande, cible):
+    espace = _espace_avec_anciens_resultats(tmp_path)
+    capsys.readouterr()
+
+    def casse(*_a, **_k):
+        raise KeyError(f"{NOM_FICTIF} {ADRESSE_FICTIVE}")
+
+    module, _, nom = cible.rpartition(".")
+    monkeypatch.setattr(sys.modules[module], nom, casse)
+    with caplog.at_level("DEBUG"):
+        code = cli.main([commande, "--espace", str(espace), "--connecteur", "sas"])
+    sortie = capsys.readouterr()
+    assert code == 2
+    _verifier_sans_contenu(sortie, caplog)
+    assert "KeyError" in sortie.err and "inattendue" in sortie.err
+    _verifier_archives(espace, commande)

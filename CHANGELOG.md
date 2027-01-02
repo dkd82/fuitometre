@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `fuites` command: a local list of the values a masking tool left readable, for the technician. It accepts `--connecteur` like `rapport` and applies exactly the same leak rule (one shared function, a test checks the totals). Each leak gives its type, value, short context and document, and a cause only when it can be shown (no rule covers the value, partial detection, word added elsewhere, other written form), otherwise "to examine". Similar cases are grouped with a generic track (dictionary, pattern or setting); the tool is never modified. The file contains real values: it stays in `donnees/fuites/`, starts with a visible warning, is never read by the report and is removed by `purger`. The console and the logs show counters only.
 
+### Security
+
+- A Python connector (`py:module:function`) that raised an exception, or whose module failed to load, could show the message of that exception, which may quote a document, in the console of `rapport` (and of the new `fuites` command). This defect was present up to 0.2.1. The exception is now replaced by an error that only names the function and the type of the error, with no original message or trace. The command returns code 2 and renames the previous report or list (`-ANCIEN-`). Other unexpected errors of these two commands now show only the type of the error.
+
 ### Changed
 
 - After a correction, the method is now: (a) same sample to check that the known leaks are fixed, (b) a new sample never used to correct, to estimate the new rate. Recommendations say so, and `comparer` states what each case allows to conclude; a better result on the same sample is never presented as a general proof.
@@ -19,7 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `fuites`: when a new measurement is refused or fails, the previous `fuites.md` and `fuites.json` are renamed with `-ANCIEN-<date>` in `donnees/fuites/`, like the report. Both files now carry the date, the measured tool and the fingerprint of the sample.
 - `comparer`: when a fingerprint is missing, `preuve_generale` stays false even with `--nouvel-echantillon`; the result explains why and asks to measure again with the current version.
 - The report counts the annotated values that the leak rule cannot evaluate (a single character) and shows them in its limits; the rule itself is unchanged.
-- Pilot pages: "does not sell a masking tool" moved to "What this assessment is not"; the long fingerprint item is split in two.
+- Pilot pages: "does not sell a masking tool" moved to "What this assessment is not"; the fingerprint item is split from the counter-measurement, which leaves the deliverables: the method keeps the explanation about the two samples, and an optional quote-based item (tuning help, then a counter-measurement on a new reviewed sample) sits under the price.
 - README, guides and pilot page (French and English) state that Fuitomètre does not sell a masking tool and that the Sas is only an example.
 
 ## [0.2.1] - 2026-12-31

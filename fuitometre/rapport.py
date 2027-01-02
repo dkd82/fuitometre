@@ -798,6 +798,18 @@ def archiver_fichiers(candidats: list[Path]) -> list[str]:
     return archives
 
 
+def chemin_rapport_html(espace: str | Path, sortie: str | Path | None = None) -> Path:
+    """Path of the HTML report: the given one, or the ``rapports`` folder of the workspace."""
+    if sortie is None:
+        return dossier_rapports(espace) / FICHIER_RAPPORT
+    chemin_html = Path(sortie).expanduser()
+    if not chemin_html.is_absolute():
+        chemin_html = (Path.cwd() / chemin_html).resolve()
+    if chemin_html.suffix.lower() not in (".html", ".htm"):
+        chemin_html = chemin_html.with_suffix(".html")
+    return chemin_html
+
+
 def generer_rapport(
     espace: str | Path,
     sortie: str | Path | None = None,
@@ -836,14 +848,7 @@ def generer_rapport(
         from .rapport_pdf import verifier_disponible
 
         verifier_disponible()
-    if sortie is None:
-        chemin_html = dossier_rapports(espace) / FICHIER_RAPPORT
-    else:
-        chemin_html = Path(sortie).expanduser()
-        if not chemin_html.is_absolute():
-            chemin_html = (Path.cwd() / chemin_html).resolve()
-        if chemin_html.suffix.lower() not in (".html", ".htm"):
-            chemin_html = chemin_html.with_suffix(".html")
+    chemin_html = chemin_rapport_html(espace, sortie)
     try:
         stats = construire_statistiques(espace, pack=pack, partiel=partiel, fictif=fictif, connecteur=connecteur, reference=reference)
     except Exception as refus:

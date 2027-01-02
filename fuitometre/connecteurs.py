@@ -36,7 +36,9 @@ DELAI_DEFAUT = 60.0
 class ErreurConnecteur(RuntimeError):
     """Raised when a connector cannot be created or fails on a document.
 
-    Messages never contain document text, since they may be printed or logged.
+    Messages never contain document text, since they may be printed or logged. For a Python connector,
+    an exception of the customer's function is replaced by the name of the function and the type of
+    the error: its own message and trace are dropped.
     """
 
 
@@ -108,13 +110,21 @@ def _connecteur_python(cible: str) -> Connecteur:
         raise ErreurConnecteur("Connecteur Python attendu sous la forme py:module:fonction.")
     try:
         rappel = getattr(importlib.import_module(module), fonction)
-    except (ImportError, AttributeError) as e:
-        raise ErreurConnecteur(f"Fonction introuvable : {module}:{fonction}") from e
+    except (ImportError, AttributeError):
+        raise ErreurConnecteur(f"Fonction introuvable : {module}:{fonction}") from None
+    except (Exception, SystemExit) as e:  # noqa: BLE001
+        # Any other failure while loading the customer's module: its message may quote a document.
+        raise ErreurConnecteur(f"Le module {module} n'a pas pu être chargé ({type(e).__name__}).") from None
     if not callable(rappel):
         raise ErreurConnecteur(f"{module}:{fonction} n'est pas appelable.")
 
     def masque(texte: str) -> str:
-        resultat = rappel(texte)
+        try:
+            resultat = rappel(texte)
+        except (Exception, SystemExit) as e:  # noqa: BLE001
+            # Only the name of the function and the type of the error: the message, the trace and the
+            # text are never shown, since the message of the customer's function may quote the document.
+            raise ErreurConnecteur(f"La fonction {module}:{fonction} a levé {type(e).__name__} sur un document.") from None
         if not isinstance(resultat, str):
             raise ErreurConnecteur("La fonction du connecteur doit renvoyer une chaîne de caractères.")
         return resultat

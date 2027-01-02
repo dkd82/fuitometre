@@ -36,10 +36,10 @@ from .espace import (
     lire_manifeste,
     purger_espace,
 )
-from .fuites import lister_fuites
+from .fuites import archiver_ancienne_liste, lister_fuites
 from .ocr import OcrIndisponible
 from .ocr import verifier_disponible as verifier_ocr
-from .rapport import generer_rapport
+from .rapport import archiver_ancien_rapport, chemin_rapport_html, generer_rapport
 from .rapport_pdf import PdfIndisponible
 
 ESPACE_DEFAUT = "espace-fuitometre"
@@ -292,6 +292,9 @@ def _connecteur(o):
     return creer_connecteur(o.connecteur, delai=o.delai)
 
 
+DETAIL_MASQUE = "Le détail n'est pas affiché : il pourrait contenir du texte des documents."
+
+
 def _signaler_archives(erreur: Exception, objet: str = "rapport") -> None:
     """Say that the report (or the list of leaks) of an earlier run was renamed because this run was refused."""
     archives = getattr(erreur, "archives", [])
@@ -316,9 +319,15 @@ def _signaler_archives(erreur: Exception, objet: str = "rapport") -> None:
 def _commande_rapport(o) -> int:
     """Run ``rapport`` and summarize the computed leak rate."""
     try:
+        try:
+            connecteur = _connecteur(o)
+        except ErreurConnecteur as e:
+            # The tool cannot even be loaded: the previous report no longer matches, it is renamed too.
+            e.archives = archiver_ancien_rapport(chemin_rapport_html(o.espace, o.sortie))
+            raise
         resultat = generer_rapport(
             o.espace, sortie=o.sortie, pack=o.pack, partiel=o.partiel, pdf=o.pdf, dpia=o.dpia,
-            connecteur=_connecteur(o), reference=o.reference,
+            connecteur=connecteur, reference=o.reference,
         )
     except ExportIncomplet as e:
         print(f"Rapport refusé : {e}", file=sys.stderr)
@@ -335,6 +344,10 @@ def _commande_rapport(o) -> int:
         return 2
     except (PdfIndisponible, ErreurConnecteur) as e:
         print(f"Rapport refusé : {e}", file=sys.stderr)
+        _signaler_archives(e)
+        return 2
+    except Exception as e:  # noqa: BLE001 - the detail of an unexpected error may quote a document
+        print(f"Rapport refusé : erreur inattendue ({type(e).__name__}). {DETAIL_MASQUE}", file=sys.stderr)
         _signaler_archives(e)
         return 2
     stats = resultat["statistiques"]
@@ -366,11 +379,18 @@ def _commande_rapport(o) -> int:
 def _commande_fuites(o) -> int:
     """Run ``fuites``: write the local list of unmasked values and print counters only."""
     try:
-        liste = lister_fuites(
-            o.espace, pack=o.pack, partiel=o.partiel, connecteur=_connecteur(o), reference=o.reference,
-        )
+        try:
+            connecteur = _connecteur(o)
+        except ErreurConnecteur as e:
+            e.archives = archiver_ancienne_liste(o.espace)
+            raise
+        liste = lister_fuites(o.espace, pack=o.pack, partiel=o.partiel, connecteur=connecteur, reference=o.reference)
     except (ExportIncomplet, AucunDocumentImportable, PdfIndisponible, ErreurConnecteur, ErreurMesure) as e:
         print(f"Liste refusée : {e}", file=sys.stderr)
+        _signaler_archives(e, "liste")
+        return 2
+    except Exception as e:  # noqa: BLE001 - the detail of an unexpected error may quote a document
+        print(f"Liste refusée : erreur inattendue ({type(e).__name__}). {DETAIL_MASQUE}", file=sys.stderr)
         _signaler_archives(e, "liste")
         return 2
     _avertir_sans_modele()

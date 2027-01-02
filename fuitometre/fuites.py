@@ -104,6 +104,16 @@ def _contexte(texte: str, debut: int, fin: int) -> str:
     return re.sub(r"\s+", " ", f"{avant}>>{texte[debut:fin]}<<{apres}").strip()
 
 
+def archiver_ancienne_liste(espace: str | Path) -> list[str]:
+    """Rename the previous ``fuites.md`` and ``fuites.json`` with ``-ANCIEN-<date>``, in the same folder.
+
+    Returns:
+        The new paths of the renamed files.
+    """
+    dossier = dossier_donnees(espace) / SOUS_FUITES
+    return archiver_fichiers([dossier / FICHIER_MD, dossier / FICHIER_JSON])
+
+
 def sur(texte: str) -> str:
     """Render untrusted text for the Markdown file: on one line, escaped, between quotes and backticks.
 
@@ -146,7 +156,7 @@ def lister_fuites(
         mesure = mesurer_espace(espace, pack=pack, partiel=partiel, connecteur=connecteur, reference=reference)
     except Exception as refus:
         # The new measurement failed: the previous list no longer matches, it must not pass for the current one.
-        refus.archives = archiver_fichiers([dossier / FICHIER_MD, dossier / FICHIER_JSON])
+        refus.archives = archiver_ancienne_liste(espace)
         raise
     textes = {d["id"]: d["texte"] for d in mesure["docs"]}
     sources = {m["id"]: m.get("source") or m["id"] for m in lire_manifeste(espace)["documents"]}
