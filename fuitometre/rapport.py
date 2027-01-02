@@ -335,12 +335,13 @@ def construire_statistiques(
         "mots_non_annotes": resultat["mots_non_annotes"],
         "mots_non_annotes_conserves": resultat["mots_conserves"],
         "taux_texte_conserve_pourcent": _pourcent(resultat["mots_conserves"], resultat["mots_non_annotes"]),
+        "valeurs_non_evaluables": resultat["non_evaluables"],
     }
     if type_outil != "sas":
         # These indicators describe the Sas only: an external tool has no tokens, restoration or alerts.
         indicateurs = {k: v for k, v in indicateurs.items() if k in (
             "donnees_presentes", "donnees_non_masquees", "taux_donnees_non_masquees_pourcent",
-            "mots_non_annotes", "mots_non_annotes_conserves", "taux_texte_conserve_pourcent")}
+            "mots_non_annotes", "mots_non_annotes_conserves", "taux_texte_conserve_pourcent", "valeurs_non_evaluables")}
 
     formats_importes = Counter(meta.get("format", "") for meta in manifeste["documents"])
     stats = {
@@ -504,6 +505,13 @@ def textes_limites(stats: dict) -> list[str]:
             limites.append("Les annotateurs ont vu des propositions de détection du Sas ; elles ont pu orienter la relecture.")
     else:
         limites.append("La relecture a été faite sans propositions : la référence est indépendante de l'outil mesuré.")
+    courtes = stats["indicateurs"].get("valeurs_non_evaluables", 0)
+    if courtes:
+        limites.append(
+            f"{_entier(courtes)} valeur(s) annotée(s) d'un seul caractère (ou sans mot de deux caractères) ne sont pas "
+            "évaluées par la règle de fuite : elles ne peuvent jamais être comptées comme une fuite, même si l'outil "
+            "les laisse lisibles. Le taux ne les couvre pas."
+        )
     manquantes = (annotation.get("valeurs_non_annotees") or {}).get("occurrences", 0)
     if manquantes:
         limites.append(
@@ -760,9 +768,22 @@ def archiver_ancien_rapport(chemin_html: Path) -> list[str]:
     Returns:
         The new paths of the renamed files, empty if there was nothing to rename.
     """
+    return archiver_fichiers([
+        chemin_html, chemin_html.with_suffix(".json"), chemin_html.with_suffix(".pdf"),
+        chemin_html.with_name(chemin_html.stem + "-annexe-dpia.md"),
+    ])
+
+
+def archiver_fichiers(candidats: list[Path]) -> list[str]:
+    """Rename the existing files of a list with ``-ANCIEN-<date and time of the file>`` before their extension.
+
+    Arguments:
+        candidats: Paths that may exist.
+
+    Returns:
+        The new paths of the files that were renamed, in the same folder.
+    """
     archives = []
-    candidats = [chemin_html, chemin_html.with_suffix(".json"), chemin_html.with_suffix(".pdf"),
-                 chemin_html.with_name(chemin_html.stem + "-annexe-dpia.md")]
     for ancien in candidats:
         if not ancien.is_file():
             continue

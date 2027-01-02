@@ -119,12 +119,15 @@ def comparer(avant: dict, apres: dict, nouvel_echantillon: bool = False) -> dict
                 "Sur les mêmes documents, le taux ne change pas : les fuites connues ne sont pas corrigées, ou rien n'a changé "
                 "dans l'outil. Ce n'est pas non plus une preuve générale."
             )
-    elif sans_empreinte and not nouvel_echantillon:
+    elif sans_empreinte:
         lecture, preuve_generale = "indetermine", False
         verdict = None
         conclusion = (
-            "Au moins une des deux mesures n'a pas d'empreinte d'échantillon : on ne peut pas dire si c'est le même échantillon. "
-            "Lisez le résultat comme une vérification sur des cas connus, pas comme une preuve générale."
+            "Au moins une des deux mesures n'a pas d'empreinte d'échantillon : on ne peut pas dire si c'est le même échantillon, "
+            "et une déclaration --nouvel-echantillon ne peut pas être recoupée avec l'empreinte. "
+            "Ce n'est pas une preuve générale, même avec cette déclaration. "
+            "Pour conclure, il faut refaire la mesure avec la version actuelle (commande rapport) sur chacun des deux échantillons, "
+            "afin que les deux rapports portent leur empreinte, puis relancer la comparaison."
         )
     elif nouvel_echantillon:
         lecture, preuve_generale = "estimation_nouveau_taux", separes

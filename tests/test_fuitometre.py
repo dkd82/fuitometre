@@ -1748,3 +1748,109 @@ def test_avertissement_windows_dans_le_fichier_des_fuites(tmp_path):
     for doc in ("README.md", "README.fr.md", "docs/annotator-guide.md", "GUIDE-ANNOTATEUR.md"):
         texte = (RACINE / doc).read_text(encoding="utf-8")
         assert "Windows" in texte[texte.index("fuites"):], doc
+
+
+def test_fuites_refusees_renomment_l_ancienne_liste_et_la_datent(tmp_path, capsys):
+    from datetime import date
+
+    from fuitometre.connecteurs import ErreurConnecteur, MesureInvalide
+    from fuitometre.fuites import lister_fuites
+
+    espace = _espace_fuites(tmp_path)
+    stats = construire_statistiques(espace, connecteur=_outil_fuites())
+    liste = lister_fuites(espace, connecteur=_outil_fuites())
+    md, js = Path(liste["fichier_md"]), Path(liste["fichier_json"])
+    empreinte = stats["tracabilite"]["empreinte_jeu_mesure"]
+    donnees = json.loads(js.read_text(encoding="utf-8"))
+    assert donnees["date"].startswith(date.today().isoformat())
+    assert donnees["outil_mesure"] == "python : essai" and donnees["empreinte_echantillon"] == empreinte
+    texte = md.read_text(encoding="utf-8")
+    assert date.today().isoformat() in texte and "python : essai" in texte and empreinte in texte
+    # Mesure refusée : les anciens fichiers sont renommés, dans donnees/fuites/.
+    with pytest.raises(MesureInvalide) as refus:
+        lister_fuites(espace, connecteur=Connecteur_vide())
+    dossier = md.parent
+    assert not md.exists() and not js.exists()
+    noms = sorted(p.name for p in dossier.iterdir())
+    assert any(re.fullmatch(r"fuites-ANCIEN-\d{8}-\d{6}\.md", n) for n in noms), noms
+    assert any(re.fullmatch(r"fuites-ANCIEN-\d{8}-\d{6}\.json", n) for n in noms), noms
+    assert len(refus.value.archives) == 2 and all(Path(a).parent == dossier for a in refus.value.archives)
+    assert REF in next(p for p in dossier.iterdir() if p.suffix == ".md").read_text(encoding="utf-8")
+    # Mesure qui échoue (l'outil plante) : même chose, et la ligne de commande le dit.
+    lister_fuites(espace, connecteur=_outil_fuites())
+    plante = tmp_path / "plante.py"
+    plante.write_text("import sys\nsys.exit(3)\n", encoding="utf-8")
+    code = cli.main(["fuites", "--espace", str(espace), "--connecteur", f"cmd:{sys.executable} {plante}"])
+    sortie = capsys.readouterr()
+    assert code == 2 and not md.exists() and not js.exists()
+    assert "renommé" in sortie.err and "ANCIEN" in sortie.err and "ne correspond plus" in sortie.err
+    assert REF not in sortie.err and REF not in sortie.out
+    assert len([p for p in dossier.iterdir() if "ANCIEN" in p.name]) == 4
+    assert ErreurConnecteur  # l'erreur de l'outil est bien une ErreurConnecteur
+
+
+def test_comparer_sans_empreinte_meme_avec_attestation_pas_de_preuve_generale():
+    from fuitometre.comparaison import comparer
+
+    def mesure(empreinte):
+        return {
+            "date": "2027-01-02",
+            "taux_fuite": {"taux_pourcent": 5.0, "ic95_pourcent": [1.0, 16.0], "documents": 40, "documents_avec_fuite": 2},
+            "par_type": [{"type": "MATRICULE", "taux_fuite_pourcent": 5.0}],
+            "tracabilite": {"empreinte_jeu_mesure": empreinte} if empreinte else {},
+        }
+
+    avant = {**mesure("a" * 64), "taux_fuite": {"taux_pourcent": 40.0, "ic95_pourcent": [30.0, 52.0], "documents": 40, "documents_avec_fuite": 16}}
+    for x, y in ((avant, mesure(None)), (mesure(None), avant), (mesure(None), mesure(None))):
+        res = comparer(x, y, nouvel_echantillon=True)
+        assert res["preuve_generale"] is False and res["lecture"] == "indetermine"
+        assert res["attestation"] == {"declaree": True, "verifiee": False}
+        assert "empreinte" in res["conclusion"] and "refaire la mesure" in res["conclusion"]
+        assert "pas de preuve" in res["conclusion"] or "pas une preuve" in res["conclusion"]
+    # Avec les deux empreintes, l'attestation garde son effet.
+    assert comparer(avant, mesure("b" * 64), nouvel_echantillon=True)["preuve_generale"] is True
+
+
+def test_valeurs_annotees_non_evaluables_comptees_sans_changer_la_regle(tmp_path):
+    from fuitometre.connecteurs import Connecteur
+    from fuitometre.rapport import textes_limites
+
+    texte = f"{FOND} Dossier X ouvert, lot 7 ferme, REF-7741 visible."
+    valeurs = (("AUTRE", "X"), ("AUTRE", "7"), ("MATRICULE", REF))
+    espace = _espace_fuites(tmp_path, texte, valeurs)
+    ne_masque_rien = Connecteur("python", "rien", lambda t: t)
+    stats = construire_statistiques(espace, connecteur=ne_masque_rien)
+    assert stats["indicateurs"]["valeurs_non_evaluables"] == 2
+    limites = " ".join(textes_limites(stats))
+    assert "2 valeur(s) annotée(s)" in limites and "un seul caractère" in limites
+    assert "règle de fuite" in limites and "ne peuvent jamais" in limites
+    assert "2 valeur(s) annotée(s)" in rendre_rapport_html(stats)
+    # La règle n'a pas changé : seules les valeurs évaluables sont comptées.
+    assert stats["taux_fuite"]["documents_avec_fuite"] == 1
+    assert {t["type"]: t["non_masquees"] for t in stats["par_type"]} == {"AUTRE": 0, "MATRICULE": 1}
+    # Aucune valeur trop courte : rien n'est affiché.
+    propre = construire_statistiques(_espace_fuites(tmp_path / "b"), connecteur=ne_masque_rien)
+    assert propre["indicateurs"]["valeurs_non_evaluables"] == 0
+    assert "seul caractère" not in " ".join(textes_limites(propre))
+    for doc in ("docs/methodology.md", "README.md", "README.fr.md"):
+        t = (RACINE / doc).read_text(encoding="utf-8")
+        assert ("single character" in t) or ("un seul caractère" in t), doc
+    methode = (RACINE / "docs/methodology.md").read_text(encoding="utf-8")
+    assert "single character" in methode
+
+
+def test_pages_pilote_ne_vend_pas_de_masqueur_dans_ce_que_le_diagnostic_n_est_pas():
+    for page, debut, fin, phrase in (
+        ("site/pilote.html", "Ce que ce diagnostic n'est pas", "titre-tarif", "ne vend pas de masqueur"),
+        ("site/en/pilot.html", "What this assessment is not", "titre-tarif", "does not sell a masking tool"),
+    ):
+        html_page = (RACINE / page).read_text(encoding="utf-8")
+        avant = html_page[:html_page.index(debut)]
+        section = html_page[html_page.index(debut):html_page.index(fin)]
+        assert phrase in section and phrase not in avant, page
+        # Le long point est coupé en deux : l'empreinte d'un côté, la contre-mesure de l'autre.
+        livrables = avant[avant.index("titre-livrables"):]
+        puces = re.findall(r"<li>(.*?)</li>", livrables, re.DOTALL)
+        assert all(len(p) < 360 for p in puces), [len(p) for p in puces]
+        assert sum("mpreinte" in p or "ingerprint" in p for p in puces) == 1
+        assert any(("même échantillon" in p or "same sample" in p) for p in puces)

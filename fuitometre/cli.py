@@ -292,16 +292,23 @@ def _connecteur(o):
     return creer_connecteur(o.connecteur, delai=o.delai)
 
 
-def _signaler_archives(erreur: Exception) -> None:
-    """Say that the report of an earlier run was renamed because this run was refused."""
+def _signaler_archives(erreur: Exception, objet: str = "rapport") -> None:
+    """Say that the report (or the list of leaks) of an earlier run was renamed because this run was refused."""
     archives = getattr(erreur, "archives", [])
     if not archives:
         return
-    print(
-        "L'ancien rapport a été renommé : il ne correspond plus à l'état actuel de l'espace et ne doit pas être "
-        "présenté comme le résultat de cette mesure.",
-        file=sys.stderr,
-    )
+    if objet == "liste":
+        print(
+            "L'ancienne liste des fuites a été renommée : elle ne correspond plus à l'état actuel de l'espace et ne doit pas être "
+            "utilisée comme le résultat de cette mesure (elle contient toujours des valeurs réelles : supprimez-la avec « purger »).",
+            file=sys.stderr,
+        )
+    else:
+        print(
+            "L'ancien rapport a été renommé : il ne correspond plus à l'état actuel de l'espace et ne doit pas être "
+            "présenté comme le résultat de cette mesure.",
+            file=sys.stderr,
+        )
     for chemin in archives:
         print(f"  {chemin}", file=sys.stderr)
 
@@ -364,6 +371,7 @@ def _commande_fuites(o) -> int:
         )
     except (ExportIncomplet, AucunDocumentImportable, PdfIndisponible, ErreurConnecteur, ErreurMesure) as e:
         print(f"Liste refusée : {e}", file=sys.stderr)
+        _signaler_archives(e, "liste")
         return 2
     _avertir_sans_modele()
     print(

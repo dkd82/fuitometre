@@ -46,5 +46,6 @@ The report displays the limitations that apply to each run. In particular:
 - Human annotation remains imperfect. Reviewing the whole text limits omissions and boundary errors without eliminating them.
 - Scanned PDFs are excluded and reported. Images, EML attachments, DOCX headers and footers are not extracted. A PDF with a partial text layer may look readable while hiding content.
 - Extraction errors and empty files are excluded and reported, so the scope is the documents actually imported and reviewed.
+- A value annotated with a single character (or with no word of two characters) is not evaluated by the leak rule, so it can never count as a leak. The report displays their number when there are any. The rule is unchanged.
 - Results depend on the detection pack and detector version. They do not predict another pack, version or document batch.
 - Pseudonymization is not anonymization. GDPR still applies. The report documents residual risk; it does not remove it and is not proof that no leak exists.

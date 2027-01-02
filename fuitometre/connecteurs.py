@@ -28,7 +28,7 @@ from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from sas.banc import analyse_sortie
+from sas.banc import analyse_sortie, evaluable
 
 DELAI_DEFAUT = 60.0
 
@@ -165,9 +165,10 @@ def evalue_connecteur(docs: list[dict], connecteur: Connecteur) -> dict:
     """
     total, rates, fuites = Counter(), Counter(), []
     formats, touches = Counter(), Counter()
-    invalides, non_annotes, conserves, details = [], 0, 0, []
+    invalides, non_annotes, conserves, details, non_evaluables = [], 0, 0, [], 0
     for doc in docs:
         texte, ents = doc["texte"], sorted(doc["entites"], key=lambda e: e["debut"])
+        non_evaluables += sum(not evaluable(texte, e) for e in ents)
         formats[doc.get("format", "")] += 1
         for e in ents:
             total[e["type"]] += 1
@@ -187,5 +188,5 @@ def evalue_connecteur(docs: list[dict], connecteur: Connecteur) -> dict:
         "docs": len(docs), "fuites": fuites, "total": total, "rates": rates, "exacts": 0, "bloques": 0,
         "trop": 0, "formats": formats, "signales": 0, "alertes": 0, "mots_doute": 0, "touches": touches,
         "jetons": 0, "ms": 0, "invalides": invalides, "mots_non_annotes": non_annotes, "mots_conserves": conserves,
-        "details": details,
+        "details": details, "non_evaluables": non_evaluables,
     }

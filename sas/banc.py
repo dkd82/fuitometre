@@ -169,6 +169,22 @@ def analyse_sortie(texte: str, entites: list[dict], sortie: str) -> dict:
     return resultat
 
 
+def evaluable(texte: str, e: dict) -> bool:
+    """Tell whether the leak rule can evaluate an annotated value.
+
+    The rule looks at the words of two characters or more (without the particles) and, for a value
+    with several words or with digits, at its letters and digits once joined (five at least). A value
+    with neither, such as a single character, can never be counted as a leak. The rule itself is not
+    changed by this check: it only lets the report count the values it cannot see.
+    """
+    valeur = texte[e["debut"]:e["fin"]]
+    particules = {plier(p) for p in PARTICULES}
+    if any(len(j[0]) >= 2 and j[0] not in particules for j in _jetons(valeur)):
+        return True
+    compact = _compact(valeur)
+    return len(compact) >= LONGUEUR_MIN_COMPACT and (len(_jetons(valeur)) > 1 or any(c.isdigit() for c in compact))
+
+
 def mots(s: str) -> Counter:
     """Counts words of at least two characters in a text."""
     return Counter(re.findall(r"\w{2,}", s))
@@ -227,9 +243,10 @@ def evalue(docs: list[dict], det: Detecteur) -> dict:
     exacts = bloques = trop = jetons = 0
     formats, touches = Counter(), Counter()
     signales = alertes = mots_doute = 0
-    invalides, non_annotes, conserves, details = [], 0, 0, []
+    invalides, non_annotes, conserves, details, non_evaluables = [], 0, 0, [], 0
     for doc in docs:
         t, ents = doc["texte"], sorted(doc["entites"], key=lambda e: e["debut"])
+        non_evaluables += sum(not evaluable(t, e) for e in ents)
         coffre, debut = Coffre(det), time.perf_counter()
         formats[doc.get("format", "")] += 1
         for e in ents:
@@ -269,7 +286,7 @@ def evalue(docs: list[dict], det: Detecteur) -> dict:
             trop += not any(a < e["fin"] and e["debut"] < b for a, b in places for e in ents)
     return {"docs": len(docs), "fuites": fuites, "total": total, "rates": rates, "exacts": exacts, "bloques": bloques,
             "trop": trop, "formats": formats, "signales": signales, "alertes": alertes, "mots_doute": mots_doute, "touches": touches, "jetons": jetons, "ms": statistics.median(temps) if temps else 0,
-            "invalides": invalides, "mots_non_annotes": non_annotes, "mots_conserves": conserves, "details": details}
+            "invalides": invalides, "mots_non_annotes": non_annotes, "mots_conserves": conserves, "details": details, "non_evaluables": non_evaluables}
 
 
 def wilson(k: int, n: int) -> tuple[float, float]:

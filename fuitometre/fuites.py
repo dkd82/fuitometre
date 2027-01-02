@@ -23,11 +23,12 @@ import html
 import json
 import re
 from collections import Counter
+from datetime import datetime
 from pathlib import Path
 
 from .connecteurs import Connecteur
 from .espace import SOUS_FUITES, _ecrire_json, _ecrire_texte, dossier_donnees, lire_manifeste
-from .rapport import mesurer_espace
+from .rapport import _empreinte_jeu, archiver_fichiers, mesurer_espace
 
 AVERTISSEMENT = (
     "ATTENTION : ce fichier contient des valeurs réelles (données personnelles non masquées). "
@@ -136,8 +137,17 @@ def lister_fuites(
 
     Raises:
         MesureInvalide: If the output of the tool is not the masked text.
+        Exception: Any other refusal or failure of the measurement. The previous ``fuites.md`` and
+            ``fuites.json`` are then renamed with ``-ANCIEN-<date>`` in the same folder, and the
+            exception carries their new paths in ``archives``.
     """
-    mesure = mesurer_espace(espace, pack=pack, partiel=partiel, connecteur=connecteur, reference=reference)
+    dossier = dossier_donnees(espace) / SOUS_FUITES
+    try:
+        mesure = mesurer_espace(espace, pack=pack, partiel=partiel, connecteur=connecteur, reference=reference)
+    except Exception as refus:
+        # The new measurement failed: the previous list no longer matches, it must not pass for the current one.
+        refus.archives = archiver_fichiers([dossier / FICHIER_MD, dossier / FICHIER_JSON])
+        raise
     textes = {d["id"]: d["texte"] for d in mesure["docs"]}
     sources = {m["id"]: m.get("source") or m["id"] for m in lire_manifeste(espace)["documents"]}
     resultat = mesure["resultat"]
@@ -165,9 +175,11 @@ def lister_fuites(
         g["documents"].add(f["document"])
         g["fuites"].append(f["numero"])
     liste_groupes = [{**g, "documents": len(g["documents"])} for g in sorted(groupes.values(), key=lambda g: (-g["nombre"], g["type"]))]
-    dossier = dossier_donnees(espace) / SOUS_FUITES
     sortie = {
         "avertissement": AVERTISSEMENT,
+        "date": datetime.now().isoformat(timespec="seconds"),
+        "outil_mesure": f"{mesure['type_outil']} : {mesure['pack_affiche']}",
+        "empreinte_echantillon": _empreinte_jeu(mesure["docs"]),
         "outil": mesure["pack_affiche"],
         "type_outil": mesure["type_outil"],
         "documents": resultat["docs"],
@@ -190,7 +202,8 @@ def rendre_md(liste: dict) -> str:
         liste["avertissement"], "",
         "# Valeurs non masquées", "",
         (
-            f"Outil mesuré : {liste['outil']} ({liste['type_outil']}). "
+            f"Date : {liste['date']}. Outil mesuré : {sur(liste['outil_mesure'])}. "
+            f"Empreinte de l'échantillon : {liste['empreinte_echantillon']}. "
             f"{liste['valeurs_non_masquees']} valeur(s) non masquée(s) dans {liste['documents_avec_fuite']} "
             f"document(s) sur {liste['documents']}. "
             "Même règle de fuite que le rapport : une valeur fuit dès qu'un de ses mots reste lisible."

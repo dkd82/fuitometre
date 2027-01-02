@@ -83,8 +83,8 @@
         <li>Des recommandations classées par priorité, avec la taille d'échantillon utile pour une précision donnée.</li>
         <li>Une annexe pré-remplie pour l'analyse d'impact (AIPD), avec des champs à compléter par votre DPO.</li>
         <li>La liste locale des valeurs non masquées, pour votre technicien : elle contient des valeurs réelles, reste chez vous et est supprimée avec la purge.</li>
-        <li>Une empreinte du jeu mesuré. Après correction, on mesure d'abord le même échantillon pour vérifier que les fuites connues sont corrigées, puis un nouvel échantillon, jamais utilisé pour corriger (à nous déclarer par écrit : l'outil ne peut pas le vérifier), pour estimer le nouveau taux. Un meilleur résultat sur le même échantillon n'est pas une preuve générale.</li>
-        <li>Fuitomètre ne vend pas de masqueur : il mesure le vôtre. Le Sas n'est qu'un exemple.</li>
+        <li>Une empreinte du jeu mesuré, qui indique si deux mesures portent sur le même échantillon relu.</li>
+        <li>Une contre-mesure après correction : d'abord le même échantillon, pour vérifier que les fuites connues sont corrigées, puis un nouvel échantillon, jamais utilisé pour corriger (à nous déclarer par écrit : l'outil ne peut pas le vérifier), pour estimer le nouveau taux. Un meilleur résultat sur le même échantillon n'est pas une preuve générale.</li>
         <li>Un export JSONL au format du banc, qui reste chez vous.</li>
       </ul>
     </div>
@@ -101,6 +101,7 @@
       <div class="entete-section"><h2 id="titre-limites">Ce que ce diagnostic n'est pas</h2></div>
       <ul>
         <li>Il ne masque, ne pseudonymise et n'anonymise rien : il mesure.</li>
+        <li>Il ne vend pas de masqueur : il mesure le vôtre. Le Sas n'est qu'un exemple.</li>
         <li>Il ne prouve pas l'absence de fuite et ne couvre pas les données indirectes.</li>
         <li>Il ne remplace pas l'avis de votre DPO, ni l'analyse d'impact : il l'alimente.</li>
         <li>Son résultat vaut pour l'échantillon, l'outil et la configuration mesurés.</li>
