@@ -1,7 +1,7 @@
 """Fuitomètre command line, entirely local.
 
 Each subcommand operates on a workspace on disk and makes no network call:
-``importer``, ``annoter``, ``exporter``, ``rapport``, ``accord``, ``comparer``, ``demo`` and ``purger``.
+``importer``, ``annoter``, ``exporter``, ``rapport``, ``fuites``, ``accord``, ``comparer``, ``demo`` and ``purger``.
 The ``_commande_*`` functions return the process exit code and write the
 messages intended for the user.
 
@@ -12,6 +12,7 @@ Example:
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 from collections import Counter
 from pathlib import Path
@@ -19,7 +20,7 @@ from pathlib import Path
 from sas.detection import modele_disponible
 
 from .accord import calculer_accord
-from .comparaison import RapportInvalide, comparer_fichiers, rendre_texte
+from .comparaison import AttestationRefusee, RapportInvalide, comparer_fichiers, rendre_texte
 from .connecteurs import ErreurConnecteur, creer_connecteur
 from .espace import (
     ECHANTILLONS,
@@ -35,9 +36,10 @@ from .espace import (
     lire_manifeste,
     purger_espace,
 )
+from .fuites import archiver_ancienne_liste, lister_fuites
 from .ocr import OcrIndisponible
 from .ocr import verifier_disponible as verifier_ocr
-from .rapport import generer_rapport
+from .rapport import archiver_ancien_rapport, chemin_rapport_html, generer_rapport
 from .rapport_pdf import PdfIndisponible
 
 ESPACE_DEFAUT = "espace-fuitometre"
@@ -108,6 +110,17 @@ def construire_parseur() -> argparse.ArgumentParser:
     rap.add_argument("--pdf", action="store_true", help="Écrire aussi le rapport en PDF (pip install \"fuitometre[pdf]\")")
     rap.add_argument("--dpia", action="store_true", help="Écrire aussi l'annexe pré-remplie pour l'AIPD (Markdown)")
 
+    fui = sous.add_parser("fuites", aliases=["leaks"], help="Lister en local les valeurs non masquées (fichier contenant des valeurs réelles)")
+    fui.add_argument("--espace", default=ESPACE_DEFAUT)
+    fui.add_argument("--pack", default=None, help="Pack de détection (défaut : celui de l'import)")
+    fui.add_argument("--partiel", action="store_true", help="Accepter une liste sur les seuls documents relus")
+    fui.add_argument("--reference", default=None, help="Annotateur de référence, union ou intersection (si plusieurs ont relu)")
+    fui.add_argument(
+        "--connecteur", default="sas",
+        help="Outil de masquage à mesurer : sas (défaut), cmd:<commande> ou py:<module>:<fonction>",
+    )
+    fui.add_argument("--delai", type=float, default=60.0, help="Délai maximal par document pour cmd: (secondes, défaut : 60)")
+
     acc = sous.add_parser("accord", aliases=["agreement"], help="Mesurer l'accord entre deux annotateurs")
     acc.add_argument("--espace", default=ESPACE_DEFAUT)
     acc.add_argument("--a", default=None, help="Premier annotateur (défaut : le premier ayant relu)")
@@ -118,6 +131,10 @@ def construire_parseur() -> argparse.ArgumentParser:
     cmp_.add_argument("--avant", required=True, help="Rapport JSON de la mesure précédente")
     cmp_.add_argument("--apres", required=True, help="Rapport JSON de la mesure récente")
     cmp_.add_argument("--sortie", default=None, help="Écrire aussi la comparaison au format JSON")
+    cmp_.add_argument(
+        "--nouvel-echantillon", action="store_true",
+        help="Déclarer qu'aucun document de la mesure récente n'a servi à corriger l'outil (déclaration non vérifiée, refusée si l'empreinte est identique)",
+    )
 
     dem = sous.add_parser(
         "demo",
@@ -275,16 +292,26 @@ def _connecteur(o):
     return creer_connecteur(o.connecteur, delai=o.delai)
 
 
-def _signaler_archives(erreur: Exception) -> None:
-    """Say that the report of an earlier run was renamed because this run was refused."""
+DETAIL_MASQUE = "Le détail n'est pas affiché : il pourrait contenir du texte des documents."
+
+
+def _signaler_archives(erreur: Exception, objet: str = "rapport") -> None:
+    """Say that the report (or the list of leaks) of an earlier run was renamed because this run was refused."""
     archives = getattr(erreur, "archives", [])
     if not archives:
         return
-    print(
-        "L'ancien rapport a été renommé : il ne correspond plus à l'état actuel de l'espace et ne doit pas être "
-        "présenté comme le résultat de cette mesure.",
-        file=sys.stderr,
-    )
+    if objet == "liste":
+        print(
+            "L'ancienne liste des fuites a été renommée : elle ne correspond plus à l'état actuel de l'espace et ne doit pas être "
+            "utilisée comme le résultat de cette mesure (elle contient toujours des valeurs réelles : supprimez-la avec « purger »).",
+            file=sys.stderr,
+        )
+    else:
+        print(
+            "L'ancien rapport a été renommé : il ne correspond plus à l'état actuel de l'espace et ne doit pas être "
+            "présenté comme le résultat de cette mesure.",
+            file=sys.stderr,
+        )
     for chemin in archives:
         print(f"  {chemin}", file=sys.stderr)
 
@@ -292,9 +319,15 @@ def _signaler_archives(erreur: Exception) -> None:
 def _commande_rapport(o) -> int:
     """Run ``rapport`` and summarize the computed leak rate."""
     try:
+        try:
+            connecteur = _connecteur(o)
+        except ErreurConnecteur as e:
+            # The tool cannot even be loaded: the previous report no longer matches, it is renamed too.
+            e.archives = archiver_ancien_rapport(chemin_rapport_html(o.espace, o.sortie))
+            raise
         resultat = generer_rapport(
             o.espace, sortie=o.sortie, pack=o.pack, partiel=o.partiel, pdf=o.pdf, dpia=o.dpia,
-            connecteur=_connecteur(o), reference=o.reference,
+            connecteur=connecteur, reference=o.reference,
         )
     except ExportIncomplet as e:
         print(f"Rapport refusé : {e}", file=sys.stderr)
@@ -311,6 +344,10 @@ def _commande_rapport(o) -> int:
         return 2
     except (PdfIndisponible, ErreurConnecteur) as e:
         print(f"Rapport refusé : {e}", file=sys.stderr)
+        _signaler_archives(e)
+        return 2
+    except Exception as e:  # noqa: BLE001 - the detail of an unexpected error may quote a document
+        print(f"Rapport refusé : erreur inattendue ({type(e).__name__}). {DETAIL_MASQUE}", file=sys.stderr)
         _signaler_archives(e)
         return 2
     stats = resultat["statistiques"]
@@ -336,6 +373,38 @@ def _commande_rapport(o) -> int:
     if stats["partiel"]:
         print(f"ATTENTION : rapport partiel, {stats['documents']['non_relus']} document(s) non relu(s) exclu(s).")
     print("Aucune valeur réelle ne figure dans le rapport : seuls des agrégats y sont écrits.")
+    return 0
+
+
+def _commande_fuites(o) -> int:
+    """Run ``fuites``: write the local list of unmasked values and print counters only."""
+    try:
+        try:
+            connecteur = _connecteur(o)
+        except ErreurConnecteur as e:
+            e.archives = archiver_ancienne_liste(o.espace)
+            raise
+        liste = lister_fuites(o.espace, pack=o.pack, partiel=o.partiel, connecteur=connecteur, reference=o.reference)
+    except (ExportIncomplet, AucunDocumentImportable, PdfIndisponible, ErreurConnecteur, ErreurMesure) as e:
+        print(f"Liste refusée : {e}", file=sys.stderr)
+        _signaler_archives(e, "liste")
+        return 2
+    except Exception as e:  # noqa: BLE001 - the detail of an unexpected error may quote a document
+        print(f"Liste refusée : erreur inattendue ({type(e).__name__}). {DETAIL_MASQUE}", file=sys.stderr)
+        _signaler_archives(e, "liste")
+        return 2
+    _avertir_sans_modele()
+    print(
+        f"{liste['valeurs_non_masquees']} valeur(s) non masquée(s) dans {liste['documents_avec_fuite']} "
+        f"document(s) sur {liste['documents']} (même règle que le rapport)."
+    )
+    for typ, n in sorted(liste["par_type"].items(), key=lambda x: (-x[1], x[0])):
+        print(f"  {typ.lower().replace('_', ' ')} : {n}")
+    print(f"{len(liste['groupes'])} groupe(s) de cas semblables, avec une piste générique pour chacun.")
+    print(f"Liste détaillée : {liste['fichier_md']}")
+    print("ATTENTION : ce fichier contient des valeurs réelles. Il reste dans donnees/ et est supprimé par « purger ».")
+    if os.name == "nt":
+        print("Sous Windows, ce fichier n'est pas forcément réservé à votre compte : il hérite des droits du dossier parent.")
     return 0
 
 
@@ -375,8 +444,8 @@ def _commande_accord(o) -> int:
 def _commande_comparer(o) -> int:
     """Run ``comparer`` on two aggregated JSON reports."""
     try:
-        resultat = comparer_fichiers(o.avant, o.apres)
-    except RapportInvalide as e:
+        resultat = comparer_fichiers(o.avant, o.apres, nouvel_echantillon=o.nouvel_echantillon)
+    except (RapportInvalide, AttestationRefusee) as e:
         print(f"Comparaison refusée : {e}", file=sys.stderr)
         return 2
     print(rendre_texte(resultat))
@@ -458,6 +527,7 @@ def main(argv: list[str] | None = None) -> int:
         "export": "exporter",
         "report": "rapport",
         "compare": "comparer",
+        "leaks": "fuites",
         "agreement": "accord",
         "purge": "purger",
         "supprimer": "purger",
@@ -475,6 +545,8 @@ def main(argv: list[str] | None = None) -> int:
             return _commande_rapport(o)
         if o.commande == "accord":
             return _commande_accord(o)
+        if o.commande == "fuites":
+            return _commande_fuites(o)
         if o.commande == "comparer":
             return _commande_comparer(o)
         if o.commande in ("demo", "démo"):

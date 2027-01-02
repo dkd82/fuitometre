@@ -69,7 +69,7 @@
         <article class="carte-probleme"><span class="numero-carte">04</span><h2>Mesure et rapport</h2>
           <p>L'outil rejoue le masquage et produit le rapport HTML, JSON et PDF, avec une annexe pré-remplie pour l'analyse d'impact.</p></article>
         <article class="carte-probleme"><span class="numero-carte">05</span><h2>Lecture commune</h2>
-          <p>Nous relisons le rapport ensemble : taux, types de données qui fuient, formats à vérifier, limites, et plan d'actions.</p></article>
+          <p>Nous relisons le rapport ensemble : taux, types de données qui fuient, formats à vérifier, limites, et plan d'actions. Après correction de votre outil, on mesure d'abord le même échantillon, pour vérifier que les fuites connues sont corrigées ; puis un nouvel échantillon, jamais utilisé pour corriger (à nous déclarer par écrit : l'outil ne peut pas le vérifier), pour estimer le nouveau taux. Un meilleur résultat sur le même échantillon n'est pas une preuve générale.</p></article>
         <article class="carte-probleme"><span class="numero-carte">06</span><h2>Purge</h2>
           <p>Les documents, annotations et exports sont supprimés par la commande de purge. Seuls les rapports agrégés, sans valeur réelle, sont conservés.</p></article>
       </div>
@@ -82,7 +82,8 @@
         <li>Un rapport agrégé (HTML, JSON et PDF avec bloc de validation) : taux de fuite, intervalle de confiance de Wilson à 95 %, résultats par type de donnée et par format, limites.</li>
         <li>Des recommandations classées par priorité, avec la taille d'échantillon utile pour une précision donnée.</li>
         <li>Une annexe pré-remplie pour l'analyse d'impact (AIPD), avec des champs à compléter par votre DPO.</li>
-        <li>Une empreinte du jeu mesuré, qui permet de refaire la mesure après correction et de comparer les deux résultats.</li>
+        <li>La liste locale des valeurs non masquées, pour votre technicien : elle contient des valeurs réelles, reste chez vous et est supprimée avec la purge.</li>
+        <li>Une empreinte du jeu mesuré, qui indique si deux mesures portent sur le même échantillon relu.</li>
         <li>Un export JSONL au format du banc, qui reste chez vous.</li>
       </ul>
     </div>
@@ -99,6 +100,7 @@
       <div class="entete-section"><h2 id="titre-limites">Ce que ce diagnostic n'est pas</h2></div>
       <ul>
         <li>Il ne masque, ne pseudonymise et n'anonymise rien : il mesure.</li>
+        <li>Il ne vend pas de masqueur : il mesure le vôtre. Le Sas n'est qu'un exemple.</li>
         <li>Il ne prouve pas l'absence de fuite et ne couvre pas les données indirectes.</li>
         <li>Il ne remplace pas l'avis de votre DPO, ni l'analyse d'impact : il l'alimente.</li>
         <li>Son résultat vaut pour l'échantillon, l'outil et la configuration mesurés.</li>
@@ -110,6 +112,7 @@
       <div class="entete-section">
         <h2 id="titre-tarif">Tarif</h2>
         <p><strong>À partir de 2 900 €</strong> (TVA non applicable, article 293 B du CGI). Le montant final dépend du volume de documents, du nombre de relecteurs et de l'outil à mesurer. Décrivez-nous votre besoin, nous vous répondons avec un devis.</p>
+        <p>En option, sur devis : aide au réglage de votre outil, puis contre-mesure sur un nouvel échantillon relu.</p>
         <p><a class="bouton bouton-accent" href="mailto:contact@optidata-services.com?subject=Diagnostic%20pilote%20Fuitom%C3%A8tre&amp;body=Bonjour%2C%0A%0AOutil%20de%20masquage%20%C3%A0%20mesurer%20%3A%0ATypes%20de%20documents%20%3A%0AVolume%20approximatif%20%3A%0ASecteur%20d%27activit%C3%A9%20%3A%0AContraintes%20%28hors%20ligne%2C%20Docker...%29%20%3A%0A">Demander un devis</a></p>
       </div>
     </div>

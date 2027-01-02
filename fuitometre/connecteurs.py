@@ -28,7 +28,7 @@ from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from sas.banc import analyse_sortie
+from sas.banc import analyse_sortie, evaluable
 
 DELAI_DEFAUT = 60.0
 
@@ -36,7 +36,9 @@ DELAI_DEFAUT = 60.0
 class ErreurConnecteur(RuntimeError):
     """Raised when a connector cannot be created or fails on a document.
 
-    Messages never contain document text, since they may be printed or logged.
+    Messages never contain document text, since they may be printed or logged. For a Python connector,
+    an exception of the customer's function is replaced by the name of the function and the type of
+    the error: its own message and trace are dropped.
     """
 
 
@@ -108,13 +110,21 @@ def _connecteur_python(cible: str) -> Connecteur:
         raise ErreurConnecteur("Connecteur Python attendu sous la forme py:module:fonction.")
     try:
         rappel = getattr(importlib.import_module(module), fonction)
-    except (ImportError, AttributeError) as e:
-        raise ErreurConnecteur(f"Fonction introuvable : {module}:{fonction}") from e
+    except (ImportError, AttributeError):
+        raise ErreurConnecteur(f"Fonction introuvable : {module}:{fonction}") from None
+    except (Exception, SystemExit) as e:  # noqa: BLE001
+        # Any other failure while loading the customer's module: its message may quote a document.
+        raise ErreurConnecteur(f"Le module {module} n'a pas pu être chargé ({type(e).__name__}).") from None
     if not callable(rappel):
         raise ErreurConnecteur(f"{module}:{fonction} n'est pas appelable.")
 
     def masque(texte: str) -> str:
-        resultat = rappel(texte)
+        try:
+            resultat = rappel(texte)
+        except (Exception, SystemExit) as e:  # noqa: BLE001
+            # Only the name of the function and the type of the error: the message, the trace and the
+            # text are never shown, since the message of the customer's function may quote the document.
+            raise ErreurConnecteur(f"La fonction {module}:{fonction} a levé {type(e).__name__} sur un document.") from None
         if not isinstance(resultat, str):
             raise ErreurConnecteur("La fonction du connecteur doit renvoyer une chaîne de caractères.")
         return resultat
@@ -165,9 +175,10 @@ def evalue_connecteur(docs: list[dict], connecteur: Connecteur) -> dict:
     """
     total, rates, fuites = Counter(), Counter(), []
     formats, touches = Counter(), Counter()
-    invalides, non_annotes, conserves = [], 0, 0
+    invalides, non_annotes, conserves, details, non_evaluables = [], 0, 0, [], 0
     for doc in docs:
         texte, ents = doc["texte"], sorted(doc["entites"], key=lambda e: e["debut"])
+        non_evaluables += sum(not evaluable(texte, e) for e in ents)
         formats[doc.get("format", "")] += 1
         for e in ents:
             total[e["type"]] += 1
@@ -179,6 +190,7 @@ def evalue_connecteur(docs: list[dict], connecteur: Connecteur) -> dict:
         conserves += analyse["conserves"]
         for typ, _valeur in analyse["fuites"]:
             rates[typ] += 1
+        details += [{**d, "doc": doc["id"], "couverture": None} for d in analyse["details"]]
         if analyse["fuites"]:
             fuites.append((doc["id"], analyse["fuites"]))
             touches[doc.get("format", "")] += 1
@@ -186,4 +198,5 @@ def evalue_connecteur(docs: list[dict], connecteur: Connecteur) -> dict:
         "docs": len(docs), "fuites": fuites, "total": total, "rates": rates, "exacts": 0, "bloques": 0,
         "trop": 0, "formats": formats, "signales": 0, "alertes": 0, "mots_doute": 0, "touches": touches,
         "jetons": 0, "ms": 0, "invalides": invalides, "mots_non_annotes": non_annotes, "mots_conserves": conserves,
+        "details": details, "non_evaluables": non_evaluables,
     }

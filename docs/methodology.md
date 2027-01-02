@@ -29,6 +29,15 @@ It is reported with a 95% Wilson score confidence interval, which behaves better
 
 Only annotated direct data is counted. Indirect data such as salary, a rare job title, health information or context is not covered, even though it can enable re-identification. A document blocked by the Sas safety check stays in the denominator but is not counted as a leak, since nothing was sent. Useless maskings measure friction, not leakage.
 
+## After a fix
+
+Re-measuring on the same documents and measuring new documents do not answer the same question:
+
+- **Same sample**: checks that the known leaks are fixed. A better result is not a general proof, because the tool was tuned on those very documents.
+- **New sample, never used to correct the tool**: estimates the new rate, with its confidence interval. Fuitomètre cannot check that the sample was never used to correct the tool. Different fingerprints do not prove it either: adding or removing a document, or correcting an annotation, also changes the fingerprint. `comparer` therefore reads "different samples, overlap unknown" unless the person in charge declares `--nouvel-echantillon`, which is recorded as a declaration, not verified, and refused when the fingerprints are identical.
+
+`comparer` reads the sample fingerprints and states which case applies. The `fuites` command lists the unmasked values locally with the same rule as the report; its file contains real values and stays in `donnees/`.
+
 ## Limitations
 
 The report displays the limitations that apply to each run. In particular:
@@ -37,5 +46,6 @@ The report displays the limitations that apply to each run. In particular:
 - Human annotation remains imperfect. Reviewing the whole text limits omissions and boundary errors without eliminating them.
 - Scanned PDFs are excluded and reported. Images, EML attachments, DOCX headers and footers are not extracted. A PDF with a partial text layer may look readable while hiding content.
 - Extraction errors and empty files are excluded and reported, so the scope is the documents actually imported and reviewed.
+- A value annotated with a single character (or with no word of two characters) is not evaluated by the leak rule, so it can never count as a leak. The report displays their number when there are any. The rule is unchanged.
 - Results depend on the detection pack and detector version. They do not predict another pack, version or document batch.
 - Pseudonymization is not anonymization. GDPR still applies. The report documents residual risk; it does not remove it and is not proof that no leak exists.

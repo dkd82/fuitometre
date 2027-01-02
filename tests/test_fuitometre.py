@@ -1271,7 +1271,9 @@ def test_site_mentions_legales_tarif_et_promesse_nuancee():
         assert "2 900" in page or "2,900" in page, nom
     for nom, mot in (("pilote.html", "2 900 €"), ("en/pilot.html", "€2,900")):
         page = (site / nom).read_text(encoding="utf-8")
-        assert mot in page and "sur devis" not in page.lower().replace("avec un devis", "") and "On quote" not in page, nom
+        # Le tarif de base est affiché ; seule l'option (réglage, contre-mesure) est sur devis.
+        hors_option = page.replace("En option, sur devis : aide au réglage", "").replace("Optional, on quote: help tuning", "")
+        assert mot in page and "sur devis" not in hors_option.lower().replace("avec un devis", "") and "On quote" not in hors_option, nom
     for nom in ("index.html", "en/index.html"):
         page = (site / nom).read_text(encoding="utf-8")
         assert "Non, jamais" not in page and "No, never" not in page and "<em>Jamais.</em>" not in page and "<em>Never.</em>" not in page, nom
@@ -1409,3 +1411,564 @@ def test_un_rapport_refuse_renomme_l_ancien_avec_sa_date(tmp_path, capsys):
     assert code == 2
     assert "renommé" in sortie.err and "ANCIEN" in sortie.err and "ne correspond plus" in sortie.err
     assert not html.exists()
+
+
+# --- commande « fuites » : liste locale des valeurs non masquées --------------------------------------------------
+
+REF = "REF-7741"
+TEXTE_FUITES = f"{FOND} Marie Dupont a présenté le budget. Le dossier {REF} est ouvert. Rappeler le 06 12 34 56 78."
+
+
+def _espace_fuites(tmp_path, texte=TEXTE_FUITES, valeurs=(("PERSONNE", "Marie Dupont"), ("MATRICULE", REF), ("TELEPHONE", "06 12 34 56 78"))):
+    from fuitometre.espace import enregistrer_annotation
+
+    source = tmp_path / "src"
+    source.mkdir(parents=True, exist_ok=True)
+    (source / "a.txt").write_text(texte, encoding="utf-8")
+    espace = tmp_path / "espace"
+    manifeste = importer_dossier(source, espace)
+    entites = [{"type": t, "debut": texte.index(v), "fin": texte.index(v) + len(v)} for t, v in valeurs]
+    enregistrer_annotation(espace, manifeste["documents"][0]["id"], entites, relu=True)
+    return espace
+
+
+def _outil_fuites():
+    from fuitometre.connecteurs import Connecteur
+
+    # Masque le nom et le numéro, oublie la référence.
+    return Connecteur("python", "essai", lambda t: t.replace("Marie Dupont", "[PERSONNE_1]").replace("06 12 34 56 78", "[TEL_1]"))
+
+
+def test_fuites_donnent_les_memes_totaux_que_le_rapport(tmp_path):
+    from fuitometre.fuites import lister_fuites
+
+    espace = _espace_fuites(tmp_path)
+    for connecteur in (_outil_fuites(), None):
+        stats = construire_statistiques(espace, connecteur=connecteur)
+        liste = lister_fuites(espace, connecteur=connecteur)
+        assert liste["documents_avec_fuite"] == stats["taux_fuite"]["documents_avec_fuite"]
+        assert liste["documents"] == stats["taux_fuite"]["documents"]
+        assert liste["par_type"] == {t["type"]: t["non_masquees"] for t in stats["par_type"] if t["non_masquees"]}
+        assert liste["valeurs_non_masquees"] == sum(t["non_masquees"] for t in stats["par_type"])
+    assert liste["valeurs_non_masquees"] >= 0
+
+
+def test_fuites_detail_type_valeur_contexte_document_et_cause(tmp_path):
+    from fuitometre.fuites import lister_fuites
+
+    espace = _espace_fuites(tmp_path)
+    liste = lister_fuites(espace, connecteur=_outil_fuites())
+    assert liste["par_type"] == {"MATRICULE": 1}
+    fuite = liste["fuites"][0]
+    assert fuite["type"] == "MATRICULE" and fuite["valeur"] == REF
+    assert REF in fuite["contexte"] and "dossier" in fuite["contexte"] and len(fuite["contexte"]) < 120
+    assert fuite["document"] == "a.txt"
+    # Outil externe : rien ne démontre la cause, on ne l'invente pas.
+    assert fuite["cause"] == "a_examiner"
+    assert "à examiner" in fuite["cause_texte"].lower()
+
+
+def test_fuites_cause_demontrable_seulement(tmp_path):
+    from fuitometre.connecteurs import Connecteur
+    from fuitometre.fuites import lister_fuites
+
+    texte = f"{FOND} Marie Dupont a présenté le budget."
+    espace = _espace_fuites(tmp_path, texte, (("PERSONNE", "Marie Dupont"),))
+    ajoute = Connecteur("python", "x", lambda t: t.replace("Marie Dupont", "[P]") + " Dupont")
+    assert lister_fuites(espace, connecteur=ajoute)["fuites"][0]["cause"] == "mot_ajoute"
+    # Un mot resté en place : rien ne dit pourquoi, on ne l'invente pas.
+    en_place = Connecteur("python", "x", lambda t: t.replace("Marie Dupont", "Marie [P]"))
+    assert lister_fuites(espace, connecteur=en_place)["fuites"][0]["cause"] == "a_examiner"
+    # Numéro retrouvé sous une autre écriture : démontrable.
+    espace_tel = _espace_fuites(tmp_path / "t", f"{FOND} Rappeler le 06 12 34 56 78 demain.", (("TELEPHONE", "06 12 34 56 78"),))
+    autre_ecriture = Connecteur("python", "x", lambda t: t.replace("06 12 34 56 78", "+33612345678"))
+    assert lister_fuites(espace_tel, connecteur=autre_ecriture)["fuites"][0]["cause"] == "ecriture_differente"
+    # Sas : la cause « non détecté » n'est donnée que si aucune règle ne couvre la valeur.
+    espace2 = _espace_fuites(tmp_path / "b", f"{FOND} Le dossier ZX-9 est ouvert.", (("MATRICULE", "ZX-9"),))
+    fuite = lister_fuites(espace2)["fuites"][0]
+    assert fuite["cause"] == "non_detecte" and "aucune règle" in fuite["cause_texte"].lower()
+
+
+def test_fuites_regroupent_les_cas_semblables_avec_une_piste_generique(tmp_path):
+    from fuitometre.connecteurs import Connecteur
+    from fuitometre.fuites import lister_fuites
+
+    texte = f"{FOND} Dossiers REF-7741, REF-8812 et REF-9034 ouverts. Client Karim Benali."
+    valeurs = (("MATRICULE", "REF-7741"), ("MATRICULE", "REF-8812"), ("MATRICULE", "REF-9034"), ("PERSONNE", "Karim Benali"))
+    espace = _espace_fuites(tmp_path, texte, valeurs)
+    outil = Connecteur("python", "x", lambda t: t)  # ne masque rien
+    liste = lister_fuites(espace, connecteur=outil)
+    groupes = {g["type"]: g for g in liste["groupes"]}
+    assert groupes["MATRICULE"]["nombre"] == 3 and groupes["PERSONNE"]["nombre"] == 1
+    assert groupes["MATRICULE"]["piste"].startswith("motif")
+    assert groupes["PERSONNE"]["piste"].startswith("dictionnaire")
+    assert len(liste["groupes"]) == 2
+
+
+def test_fuites_fichier_local_protege_exclu_du_rapport_et_purge(tmp_path, capsys, caplog):
+    from fuitometre.fuites import lister_fuites
+
+    espace = _espace_fuites(tmp_path)
+    with caplog.at_level("DEBUG"):
+        liste = lister_fuites(espace, connecteur=_outil_fuites())
+    fichiers = [Path(liste["fichier_md"]), Path(liste["fichier_json"])]
+    donnees = (espace / "donnees").resolve()
+    for f in fichiers:
+        assert f.is_file() and donnees in f.resolve().parents            # 1. reste dans donnees/
+        assert REF in f.read_text(encoding="utf-8")                      # données réelles
+        if os.name != "nt":
+            assert f.stat().st_mode & 0o777 == 0o600
+    md = fichiers[0].read_text(encoding="utf-8")
+    assert "ATTENTION" in md.splitlines()[0] and "valeurs réelles" in md.splitlines()[0]   # 2. avertissement visible
+    assert json.loads(fichiers[1].read_text(encoding="utf-8"))["avertissement"].startswith("ATTENTION")
+    # 3. exclu du rapport : ni valeur ni fichier
+    rapport = generer_rapport(espace, connecteur=_outil_fuites(), pdf=False, dpia=True)
+    for cle in ("html", "json", "dpia"):
+        contenu = Path(rapport[cle]).read_text(encoding="utf-8")
+        assert REF not in contenu and "Marie Dupont" not in contenu and "fuites.md" not in contenu, cle
+    assert not any("fuites" in p.name for p in (espace / "rapports").iterdir())
+    # Aucune valeur réelle dans les journaux.
+    assert REF not in caplog.text and "Marie Dupont" not in caplog.text
+    # 4. supprimé par purger
+    assert cli.main(["purger", "--espace", str(espace), "--oui"]) == 0
+    assert not any(f.exists() for f in fichiers)
+    assert not (espace / "donnees").exists()
+
+
+def test_fuites_console_sans_valeur_reelle(tmp_path, capsys):
+    espace = _espace_fuites(tmp_path)
+    # Connecteur de ligne de commande : écrit la sortie sans masquer la référence.
+    script = tmp_path / "outil.py"
+    script.write_text(
+        "import sys\nt=sys.stdin.read()\nsys.stdout.write(t.replace('Marie Dupont','[P]').replace('06 12 34 56 78','[T]'))\n",
+        encoding="utf-8",
+    )
+    code = cli.main(["fuites", "--espace", str(espace), "--connecteur", f"cmd:{sys.executable} {script}"])
+    sortie = capsys.readouterr()
+    assert code == 0
+    for valeur in (REF, "Marie Dupont", "06 12 34 56 78", "dossier REF"):
+        assert valeur not in sortie.out and valeur not in sortie.err
+    assert "matricule" in sortie.out.lower() and "donnees" in sortie.out and "valeurs réelles" in sortie.out
+    assert cli.main(["fuites", "--espace", str(tmp_path / "vide")]) == 2
+
+
+def test_comparer_dit_ce_que_chaque_cas_permet_de_conclure(capsys):
+    from fuitometre.comparaison import comparer, rendre_texte
+
+    def mesure(taux, ic, empreinte):
+        return {
+            "date": "2027-01-02",
+            "taux_fuite": {"taux_pourcent": taux, "ic95_pourcent": ic, "documents": 40, "documents_avec_fuite": round(taux * 0.4)},
+            "par_type": [{"type": "MATRICULE", "taux_fuite_pourcent": taux}],
+            "tracabilite": {"empreinte_jeu_mesure": empreinte},
+        }
+
+    avant = mesure(30.0, [18.0, 45.0], "a" * 64)
+    # a) même échantillon : vérifie les fuites connues, ne prouve rien en général.
+    meme = comparer(avant, mesure(5.0, [1.0, 16.0], "a" * 64))
+    assert meme["lecture"] == "verification_corrections" and meme["preuve_generale"] is False
+    assert "fuites connues" in meme["conclusion"] and "pas" in meme["conclusion"]
+    assert "ne chevauchent pas" not in meme["verdict"]          # aucune significativité annoncée sur le même échantillon
+    texte = rendre_texte(meme)
+    assert "Même échantillon" in texte and "fuites connues" in texte
+    # b) empreintes différentes : cela ne prouve pas un nouvel échantillon.
+    autre = comparer(avant, mesure(5.0, [1.0, 16.0], "b" * 64))
+    assert autre["lecture"] == "echantillons_differents_recouvrement_inconnu"
+    assert autre["preuve_generale"] is False
+    assert "recouvrement inconnu" in rendre_texte(autre)
+    assert "ne prouve pas" in autre["conclusion"]
+    # b') l'utilisateur atteste : c'est une déclaration, jamais une vérification.
+    atteste = comparer(avant, mesure(5.0, [1.0, 16.0], "b" * 64), nouvel_echantillon=True)
+    assert atteste["lecture"] == "estimation_nouveau_taux" and atteste["preuve_generale"] is True
+    assert atteste["attestation"] == {"declaree": True, "verifiee": False}
+    assert "déclaration" in atteste["conclusion"] and "non vérifiée" in atteste["conclusion"]
+    assert "jamais servi à corriger" in atteste["conclusion"]
+    # Le même résultat meilleur sur le même échantillon n'est jamais présenté comme une preuve générale.
+    assert meme["preuve_generale"] is False and "preuve" in meme["conclusion"]
+    # Même empreinte : l'attestation est refusée, avec une explication.
+    from fuitometre.comparaison import AttestationRefusee
+
+    with pytest.raises(AttestationRefusee, match="même empreinte"):
+        comparer(avant, mesure(5.0, [1.0, 16.0], "a" * 64), nouvel_echantillon=True)
+    # Sans empreinte : on ne sait pas, on le dit.
+    inconnu = comparer(avant, {**mesure(5.0, [1.0, 16.0], None), "tracabilite": {}})
+    assert inconnu["lecture"] == "indetermine" and "empreinte" in inconnu["conclusion"]
+    # Même échantillon, hausse : à examiner.
+    hausse = comparer(avant, mesure(45.0, [30.0, 60.0], "a" * 64))
+    assert "nouvelles fuites" in hausse["conclusion"] or "à examiner" in hausse["conclusion"].lower()
+
+
+def test_les_recommandations_distinguent_verification_et_nouvel_echantillon(tmp_path):
+    espace = _espace_fuites(tmp_path)
+    stats = construire_statistiques(espace, connecteur=_outil_fuites())
+    action = stats["recommandations"][0]["action"]
+    assert "même échantillon" in action and "fuites connues" in action
+    assert "nouvel échantillon" in action and "jamais utilisé pour corriger" in action
+    assert "pour estimer le nouveau taux" in action
+
+
+def _docs_empreinte(*paires):
+    return [{"id": f"d{i}", "texte": t, "format": "txt", "entites": e} for i, (t, e) in enumerate(paires)]
+
+
+def test_ce_qui_change_l_empreinte_et_ce_qui_ne_la_change_pas():
+    from fuitometre.rapport import _empreinte_jeu
+
+    a = (f"{FOND} Marie Dupont.", [{"type": "PERSONNE", "debut": len(FOND) + 1, "fin": len(FOND) + 13}])
+    b = (f"{FOND} Karim Benali.", [{"type": "PERSONNE", "debut": len(FOND) + 1, "fin": len(FOND) + 13}])
+    base = _empreinte_jeu(_docs_empreinte(a, b))
+    assert _empreinte_jeu(list(reversed(_docs_empreinte(a, b)))) == base                      # l'ordre ne compte pas
+    assert _empreinte_jeu([{**d, "id": "autre"} for d in _docs_empreinte(a, b)]) == base       # ni les identifiants
+    assert _empreinte_jeu(_docs_empreinte(a)) != base                                          # document retiré
+    assert _empreinte_jeu(_docs_empreinte(a, b, (f"{FOND} Autre.", []))) != base               # document ajouté
+    corrigee = (a[0], [{"type": "PERSONNE", "debut": len(FOND) + 1, "fin": len(FOND) + 7}])
+    assert _empreinte_jeu(_docs_empreinte(corrigee, b)) != base                                # annotation corrigée
+    autre_type = (a[0], [{"type": "CLIENT", "debut": len(FOND) + 1, "fin": len(FOND) + 13}])
+    assert _empreinte_jeu(_docs_empreinte(autre_type, b)) != base                              # type corrigé
+
+
+def test_comparer_cas_reels_meme_echantillon_document_ajoute_annotation_corrigee_et_attestation(tmp_path, capsys):
+    from fuitometre.comparaison import AttestationRefusee, comparer
+    from fuitometre.espace import enregistrer_annotation
+
+    espace = _espace_fuites(tmp_path)
+    avant = construire_statistiques(espace, connecteur=_outil_fuites())
+    # Même échantillon : on mesure deux fois le même espace.
+    apres_meme = construire_statistiques(espace, connecteur=_outil_fuites())
+    assert comparer(avant, apres_meme)["lecture"] == "verification_corrections"
+    # Annotation corrigée : mêmes documents, mais l'empreinte change et le recouvrement reste inconnu.
+    doc_id = lire_manifeste(espace)["documents"][0]["id"]
+    d = TEXTE_FUITES.index("Marie")
+    enregistrer_annotation(espace, doc_id, [{"type": "PERSONNE", "debut": d, "fin": d + 12}], relu=True)
+    corrigee = construire_statistiques(espace, connecteur=_outil_fuites())
+    res = comparer(avant, corrigee)
+    assert res["lecture"] == "echantillons_differents_recouvrement_inconnu" and res["preuve_generale"] is False
+    # Document ajouté : même constat.
+    (tmp_path / "src" / "b.txt").write_text(f"{FOND} Deuxième document.", encoding="utf-8")
+    importer_dossier(tmp_path / "src", espace, remplacer=True)
+    for meta in lire_manifeste(espace)["documents"]:
+        enregistrer_annotation(espace, meta["id"], [], relu=True)
+    ajoute = construire_statistiques(espace, connecteur=_outil_fuites())
+    assert ajoute["tracabilite"]["empreinte_jeu_mesure"] != avant["tracabilite"]["empreinte_jeu_mesure"]
+    res = comparer(avant, ajoute)
+    assert res["lecture"] == "echantillons_differents_recouvrement_inconnu" and res["preuve_generale"] is False
+    # Échantillon attesté nouveau : déclaration non vérifiée, acceptée seulement si les empreintes diffèrent.
+    res = comparer(avant, ajoute, nouvel_echantillon=True)
+    assert res["lecture"] == "estimation_nouveau_taux" and res["attestation"]["verifiee"] is False
+    with pytest.raises(AttestationRefusee):
+        comparer(avant, apres_meme, nouvel_echantillon=True)
+    # En ligne de commande.
+    a, b, m = tmp_path / "a.json", tmp_path / "b.json", tmp_path / "m.json"
+    a.write_text(json.dumps(avant), encoding="utf-8")
+    b.write_text(json.dumps(ajoute), encoding="utf-8")
+    m.write_text(json.dumps(apres_meme), encoding="utf-8")
+    assert cli.main(["comparer", "--avant", str(a), "--apres", str(b), "--nouvel-echantillon"]) == 0
+    assert "déclaration" in capsys.readouterr().out
+    assert cli.main(["comparer", "--avant", str(a), "--apres", str(m), "--nouvel-echantillon"]) == 2
+    assert "même empreinte" in capsys.readouterr().err
+    assert cli.main(["comparer", "--avant", str(a), "--apres", str(b)]) == 0
+    assert "recouvrement inconnu" in capsys.readouterr().out
+
+
+HOSTILES = [
+    "<script>alert(1)</script>",
+    "Jean\n### F999 · PWNED\n- Valeur : `x`",
+    "=CMD|' /C calc'!A0",
+    "+33 6 12 34 56 78 +SUM(1)",
+    "@SUM(1+1)",
+    "-23+45",
+    "`` ``` `xy` ``",
+    "<img src=x onerror=alert(1)> & \"guillemets\" \\ fin",
+]
+
+
+def test_fuites_contenu_hostile_dans_les_valeurs_ne_casse_ni_ne_s_execute(tmp_path):
+    from fuitometre.fuites import lister_fuites
+
+    texte = FOND + "".join(f" Dossier {i} : {v} . Fin{i}." for i, v in enumerate(HOSTILES))
+    valeurs = tuple(("AUTRE", v) for v in HOSTILES)
+    espace = _espace_fuites(tmp_path, texte, valeurs)
+    from fuitometre.connecteurs import Connecteur
+
+    liste = lister_fuites(espace, connecteur=Connecteur("python", "x", lambda t: t))   # ne masque rien : tout fuit
+    assert liste["valeurs_non_masquees"] == len(HOSTILES)
+    # JSON : valide, et les valeurs reviennent à l'identique.
+    donnees = json.loads(Path(liste["fichier_json"]).read_text(encoding="utf-8"))
+    assert {f["valeur"] for f in donnees["fuites"]} == set(HOSTILES)
+    # Markdown : la structure n'est pas cassée et rien de brut n'apparaît.
+    md = Path(liste["fichier_md"]).read_text(encoding="utf-8")
+    lignes = md.splitlines()
+    assert sum(1 for ligne in lignes if ligne.startswith("### F")) == len(HOSTILES)
+    assert not any(ligne.startswith("### F999") for ligne in lignes)
+    for brut in ("<script", "<img", "onerror=alert(1)>"):
+        assert brut not in md
+    assert not any(ligne[:1] in "=+@" for ligne in lignes if ligne)
+    assert all(re.match(r"- (\*\*|Valeur|Contexte|Document|Cause)", ligne) for ligne in lignes if ligne.startswith("-"))
+    assert md.count("```") == 0 or all("```" not in ligne for ligne in lignes)
+
+
+def test_fuites_nom_de_fichier_hostile(tmp_path):
+    from fuitometre.connecteurs import Connecteur
+    from fuitometre.espace import enregistrer_annotation
+    from fuitometre.fuites import lister_fuites
+
+    source = tmp_path / "src"
+    source.mkdir()
+    noms = ["=cmd.txt", "@x.txt", "+1.txt", "<b>gras<b>.txt", "a\nb.txt", "<img src=x onerror=alert(1)>.txt"]
+    texte = f"{FOND} Dossier REF-7741 ouvert."
+    for nom in noms:
+        try:
+            (source / nom).write_text(texte, encoding="utf-8")
+        except OSError:
+            pytest.skip("le système de fichiers refuse ces noms")
+    espace = tmp_path / "espace"
+    manifeste = importer_dossier(source, espace)
+    d = texte.index("REF-7741")
+    for meta in manifeste["documents"]:
+        enregistrer_annotation(espace, meta["id"], [{"type": "MATRICULE", "debut": d, "fin": d + 8}], relu=True)
+    liste = lister_fuites(espace, connecteur=Connecteur("python", "x", lambda t: t))
+    assert liste["documents_avec_fuite"] == len(noms)
+    assert {f["document"] for f in liste["fuites"]} == set(noms)
+    md = Path(liste["fichier_md"]).read_text(encoding="utf-8")
+    lignes = md.splitlines()
+    assert sum(1 for ligne in lignes if ligne.startswith("### F")) == len(noms)
+    assert "<b>" not in md and "<img" not in md and "onerror=alert(1)>" not in md
+    assert not any(ligne[:1] in "=+@" for ligne in lignes if ligne)
+    assert all(re.match(r"- (\*\*|Valeur|Contexte|Document|Cause)", ligne) for ligne in lignes if ligne.startswith("-"))
+    json.loads(Path(liste["fichier_json"]).read_text(encoding="utf-8"))
+
+
+def test_avertissement_windows_dans_le_fichier_des_fuites(tmp_path):
+    from fuitometre.fuites import AVERTISSEMENT, lister_fuites
+
+    assert "Windows" in AVERTISSEMENT and "pas forcément protégé" in AVERTISSEMENT
+    espace = _espace_fuites(tmp_path)
+    liste = lister_fuites(espace, connecteur=_outil_fuites())
+    premiere = Path(liste["fichier_md"]).read_text(encoding="utf-8").splitlines()[0]
+    assert "Windows" in premiere and "ATTENTION" in premiere
+    assert "Windows" in json.loads(Path(liste["fichier_json"]).read_text(encoding="utf-8"))["avertissement"]
+    for doc in ("README.md", "README.fr.md", "docs/annotator-guide.md", "GUIDE-ANNOTATEUR.md"):
+        texte = (RACINE / doc).read_text(encoding="utf-8")
+        assert "Windows" in texte[texte.index("fuites"):], doc
+
+
+def test_fuites_refusees_renomment_l_ancienne_liste_et_la_datent(tmp_path, capsys):
+    from datetime import date
+
+    from fuitometre.connecteurs import ErreurConnecteur, MesureInvalide
+    from fuitometre.fuites import lister_fuites
+
+    espace = _espace_fuites(tmp_path)
+    stats = construire_statistiques(espace, connecteur=_outil_fuites())
+    liste = lister_fuites(espace, connecteur=_outil_fuites())
+    md, js = Path(liste["fichier_md"]), Path(liste["fichier_json"])
+    empreinte = stats["tracabilite"]["empreinte_jeu_mesure"]
+    donnees = json.loads(js.read_text(encoding="utf-8"))
+    assert donnees["date"].startswith(date.today().isoformat())
+    assert donnees["outil_mesure"] == "python : essai" and donnees["empreinte_echantillon"] == empreinte
+    texte = md.read_text(encoding="utf-8")
+    assert date.today().isoformat() in texte and "python : essai" in texte and empreinte in texte
+    # Mesure refusée : les anciens fichiers sont renommés, dans donnees/fuites/.
+    with pytest.raises(MesureInvalide) as refus:
+        lister_fuites(espace, connecteur=Connecteur_vide())
+    dossier = md.parent
+    assert not md.exists() and not js.exists()
+    noms = sorted(p.name for p in dossier.iterdir())
+    assert any(re.fullmatch(r"fuites-ANCIEN-\d{8}-\d{6}\.md", n) for n in noms), noms
+    assert any(re.fullmatch(r"fuites-ANCIEN-\d{8}-\d{6}\.json", n) for n in noms), noms
+    assert len(refus.value.archives) == 2 and all(Path(a).parent == dossier for a in refus.value.archives)
+    assert REF in next(p for p in dossier.iterdir() if p.suffix == ".md").read_text(encoding="utf-8")
+    # Mesure qui échoue (l'outil plante) : même chose, et la ligne de commande le dit.
+    lister_fuites(espace, connecteur=_outil_fuites())
+    plante = tmp_path / "plante.py"
+    plante.write_text("import sys\nsys.exit(3)\n", encoding="utf-8")
+    code = cli.main(["fuites", "--espace", str(espace), "--connecteur", f"cmd:{sys.executable} {plante}"])
+    sortie = capsys.readouterr()
+    assert code == 2 and not md.exists() and not js.exists()
+    assert "renommé" in sortie.err and "ANCIEN" in sortie.err and "ne correspond plus" in sortie.err
+    assert REF not in sortie.err and REF not in sortie.out
+    assert len([p for p in dossier.iterdir() if "ANCIEN" in p.name]) == 4
+    assert ErreurConnecteur  # l'erreur de l'outil est bien une ErreurConnecteur
+
+
+def test_comparer_sans_empreinte_meme_avec_attestation_pas_de_preuve_generale():
+    from fuitometre.comparaison import comparer
+
+    def mesure(empreinte):
+        return {
+            "date": "2027-01-02",
+            "taux_fuite": {"taux_pourcent": 5.0, "ic95_pourcent": [1.0, 16.0], "documents": 40, "documents_avec_fuite": 2},
+            "par_type": [{"type": "MATRICULE", "taux_fuite_pourcent": 5.0}],
+            "tracabilite": {"empreinte_jeu_mesure": empreinte} if empreinte else {},
+        }
+
+    avant = {**mesure("a" * 64), "taux_fuite": {"taux_pourcent": 40.0, "ic95_pourcent": [30.0, 52.0], "documents": 40, "documents_avec_fuite": 16}}
+    for x, y in ((avant, mesure(None)), (mesure(None), avant), (mesure(None), mesure(None))):
+        res = comparer(x, y, nouvel_echantillon=True)
+        assert res["preuve_generale"] is False and res["lecture"] == "indetermine"
+        assert res["attestation"] == {"declaree": True, "verifiee": False}
+        assert "empreinte" in res["conclusion"] and "refaire la mesure" in res["conclusion"]
+        assert "pas de preuve" in res["conclusion"] or "pas une preuve" in res["conclusion"]
+    # Avec les deux empreintes, l'attestation garde son effet.
+    assert comparer(avant, mesure("b" * 64), nouvel_echantillon=True)["preuve_generale"] is True
+
+
+def test_valeurs_annotees_non_evaluables_comptees_sans_changer_la_regle(tmp_path):
+    from fuitometre.connecteurs import Connecteur
+    from fuitometre.rapport import textes_limites
+
+    texte = f"{FOND} Dossier X ouvert, lot 7 ferme, REF-7741 visible."
+    valeurs = (("AUTRE", "X"), ("AUTRE", "7"), ("MATRICULE", REF))
+    espace = _espace_fuites(tmp_path, texte, valeurs)
+    ne_masque_rien = Connecteur("python", "rien", lambda t: t)
+    stats = construire_statistiques(espace, connecteur=ne_masque_rien)
+    assert stats["indicateurs"]["valeurs_non_evaluables"] == 2
+    limites = " ".join(textes_limites(stats))
+    assert "2 valeur(s) annotée(s)" in limites and "un seul caractère" in limites
+    assert "règle de fuite" in limites and "ne peuvent jamais" in limites
+    assert "2 valeur(s) annotée(s)" in rendre_rapport_html(stats)
+    # La règle n'a pas changé : seules les valeurs évaluables sont comptées.
+    assert stats["taux_fuite"]["documents_avec_fuite"] == 1
+    assert {t["type"]: t["non_masquees"] for t in stats["par_type"]} == {"AUTRE": 0, "MATRICULE": 1}
+    # Aucune valeur trop courte : rien n'est affiché.
+    propre = construire_statistiques(_espace_fuites(tmp_path / "b"), connecteur=ne_masque_rien)
+    assert propre["indicateurs"]["valeurs_non_evaluables"] == 0
+    assert "seul caractère" not in " ".join(textes_limites(propre))
+    for doc in ("docs/methodology.md", "README.md", "README.fr.md"):
+        t = (RACINE / doc).read_text(encoding="utf-8")
+        assert ("single character" in t) or ("un seul caractère" in t), doc
+    methode = (RACINE / "docs/methodology.md").read_text(encoding="utf-8")
+    assert "single character" in methode
+
+
+def test_pages_pilote_ne_vend_pas_de_masqueur_dans_ce_que_le_diagnostic_n_est_pas():
+    for page, debut, fin, phrase in (
+        ("site/pilote.html", "Ce que ce diagnostic n'est pas", "titre-tarif", "ne vend pas de masqueur"),
+        ("site/en/pilot.html", "What this assessment is not", "titre-tarif", "does not sell a masking tool"),
+    ):
+        html_page = (RACINE / page).read_text(encoding="utf-8")
+        avant = html_page[:html_page.index(debut)]
+        section = html_page[html_page.index(debut):html_page.index(fin)]
+        assert phrase in section and phrase not in avant, page
+        # Le long point est coupé en deux : l'empreinte reste livrée, la contre-mesure devient une option sur devis.
+        livrables = avant[avant.index("titre-livrables"):avant.index("titre-besoins")]
+        puces = re.findall(r"<li>(.*?)</li>", livrables, re.DOTALL)
+        assert all(len(p) < 300 for p in puces), [len(p) for p in puces]
+        assert sum("mpreinte" in p or "ingerprint" in p for p in puces) == 1
+        assert not any(("contre-mesure" in p or "counter-measure" in p or "counter-measurement" in p) for p in puces)
+        # La méthode garde l'explication sur les deux échantillons.
+        methode = avant[avant.index("titre-deroule"):avant.index("titre-livrables")]
+        assert ("même échantillon" in methode and "nouvel échantillon" in methode) or ("same sample" in methode and "new sample" in methode)
+        # Sous le tarif : l'option sur devis.
+        tarif = html_page[html_page.index("titre-tarif"):]
+        assert ("En option, sur devis : aide au réglage de votre outil, puis contre-mesure sur un nouvel échantillon relu." in tarif) or (
+            "Optional, on quote: help tuning your tool, then a counter-measurement on a new reviewed sample." in tarif)
+
+
+# --- confidentialité des erreurs d'un connecteur py: ----------------------------------------------------------------
+
+NOM_FICTIF = "Jean Fictif-Dupond"
+ADRESSE_FICTIVE = "12 rue Imaginaire"
+
+
+def _ecrire_module(tmp_path, monkeypatch, nom, code):
+    (tmp_path / f"{nom}.py").write_text(code, encoding="utf-8")
+    monkeypatch.syspath_prepend(str(tmp_path))
+    monkeypatch.chdir(tmp_path)
+
+
+def _espace_avec_anciens_resultats(tmp_path):
+    from fuitometre.fuites import lister_fuites
+
+    espace = _espace_fuites(tmp_path)
+    lister_fuites(espace, connecteur=_outil_fuites())
+    generer_rapport(espace, connecteur=_outil_fuites())
+    return espace
+
+
+def _verifier_sans_contenu(sortie, caplog):
+    for secret in (NOM_FICTIF, "Fictif-Dupond", ADRESSE_FICTIVE, "Imaginaire"):
+        assert secret not in sortie.out and secret not in sortie.err, secret
+        assert secret not in caplog.text, secret
+    assert "Traceback" not in sortie.err and "Traceback" not in sortie.out
+
+
+def _verifier_archives(espace, commande):
+    """Le résultat de la commande refusée est renommé ; celui de l'autre commande n'est pas touché."""
+    fuites = espace / "donnees" / "fuites"
+    rapports = espace / "rapports"
+    if commande == "fuites":
+        assert not (fuites / "fuites.md").exists() and not (fuites / "fuites.json").exists()
+        assert any("ANCIEN" in p.name for p in fuites.iterdir())
+    else:
+        assert not (rapports / "rapport-fuitometre.html").exists() and not (rapports / "rapport-fuitometre.json").exists()
+        assert any("ANCIEN" in p.name for p in rapports.iterdir())
+
+
+@pytest.mark.parametrize("commande", ["fuites", "rapport"])
+def test_exception_d_un_connecteur_python_n_affiche_ni_message_ni_trace(tmp_path, monkeypatch, capsys, caplog, commande):
+    _ecrire_module(tmp_path, monkeypatch, "connecteur_hostile", f'def masque(t):\n    raise ValueError("{NOM_FICTIF} habite {ADRESSE_FICTIVE}")\n')
+    espace = _espace_avec_anciens_resultats(tmp_path)
+    capsys.readouterr()
+    with caplog.at_level("DEBUG"):
+        code = cli.main([commande, "--espace", str(espace), "--connecteur", "py:connecteur_hostile:masque"])
+    sortie = capsys.readouterr()
+    assert code == 2
+    _verifier_sans_contenu(sortie, caplog)
+    assert "connecteur_hostile:masque" in sortie.err and "ValueError" in sortie.err     # seulement la fonction et le type
+    assert "renommé" in sortie.err
+    _verifier_archives(espace, commande)
+
+
+def test_erreur_connecteur_sans_message_d_origine_ni_contexte(tmp_path, monkeypatch):
+    import traceback
+
+    from fuitometre.connecteurs import ErreurConnecteur, creer_connecteur
+
+    _ecrire_module(tmp_path, monkeypatch, "connecteur_hostile2", f'def masque(t):\n    raise RuntimeError("{NOM_FICTIF}")\n\ndef quitte(t):\n    raise SystemExit("{NOM_FICTIF}")\n')
+    for fonction, type_attendu in (("masque", "RuntimeError"), ("quitte", "SystemExit")):
+        connecteur = creer_connecteur(f"py:connecteur_hostile2:{fonction}")
+        with pytest.raises(ErreurConnecteur) as erreur:
+            connecteur.masque("texte")
+        assert type_attendu in str(erreur.value) and NOM_FICTIF not in str(erreur.value)
+        assert erreur.value.__suppress_context__ is True                          # from None
+        assert NOM_FICTIF not in "".join(traceback.format_exception(erreur.value))
+
+
+@pytest.mark.parametrize("commande", ["fuites", "rapport"])
+@pytest.mark.parametrize("code_module", [
+    f'raise RuntimeError("{NOM_FICTIF} habite {ADRESSE_FICTIVE}")\n',
+    f'def masque(t):\n    return t\nraise KeyError("{NOM_FICTIF}")\n',
+    f'x = ("{NOM_FICTIF}"\n',                                      # erreur de syntaxe : le message cite la ligne
+    f'import sys\nsys.exit("{NOM_FICTIF}")\n',
+])
+def test_echec_du_chargement_du_module_n_affiche_aucun_contenu(tmp_path, monkeypatch, capsys, caplog, commande, code_module):
+    _ecrire_module(tmp_path, monkeypatch, "connecteur_casse", code_module)
+    espace = _espace_avec_anciens_resultats(tmp_path)
+    capsys.readouterr()
+    with caplog.at_level("DEBUG"):
+        code = cli.main([commande, "--espace", str(espace), "--connecteur", "py:connecteur_casse:masque"])
+    sortie = capsys.readouterr()
+    assert code == 2
+    _verifier_sans_contenu(sortie, caplog)
+    assert "connecteur_casse" in sortie.err and "renommé" in sortie.err
+    _verifier_archives(espace, commande)
+
+
+@pytest.mark.parametrize("commande, cible", [("fuites", "fuitometre.fuites.mesurer_espace"), ("rapport", "fuitometre.rapport.evalue")])
+def test_erreur_inattendue_n_affiche_aucun_contenu_et_archive(tmp_path, monkeypatch, capsys, caplog, commande, cible):
+    espace = _espace_avec_anciens_resultats(tmp_path)
+    capsys.readouterr()
+
+    def casse(*_a, **_k):
+        raise KeyError(f"{NOM_FICTIF} {ADRESSE_FICTIVE}")
+
+    module, _, nom = cible.rpartition(".")
+    monkeypatch.setattr(sys.modules[module], nom, casse)
+    with caplog.at_level("DEBUG"):
+        code = cli.main([commande, "--espace", str(espace), "--connecteur", "sas"])
+    sortie = capsys.readouterr()
+    assert code == 2
+    _verifier_sans_contenu(sortie, caplog)
+    assert "KeyError" in sortie.err and "inattendue" in sortie.err
+    _verifier_archives(espace, commande)

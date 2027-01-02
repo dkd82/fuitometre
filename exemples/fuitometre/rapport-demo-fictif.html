@@ -42,7 +42,7 @@ p{margin:9px 0}code{background:#e8efec;border-radius:4px;padding:1px 5px;font-si
     <div><span class="produit">FUITOMÈTRE</span><span class="promesse">Mesure des fuites résiduelles de la pseudonymisation</span></div>
   </div>
   <h1>Rapport du Fuitomètre</h1>
-  <p class="sous">Rapport destiné à la DSI et DPO, le 2026-12-31</p>
+  <p class="sous">Rapport destiné à la DSI et DPO, le 2027-01-02</p>
   <span class="badge">Document agrégé : aucune valeur réelle, aucun nom de fichier</span>
 </header>
 <p class="alerte"><strong>Exemple fictif.</strong> Ce rapport a été produit sur des documents strictement fictifs pour illustrer la méthode ; il ne mesure aucun document réel.</p>
@@ -92,7 +92,7 @@ p{margin:9px 0}code{background:#e8efec;border-radius:4px;padding:1px 5px;font-si
 </tbody>
 </table></div>
 <h2>Recommandations</h2>
-<ul><li><strong>Priorité haute.</strong> Type « matricule » : 1 sur 2 occurrence(s) non masquée(s). Ajouter ou corriger une règle de détection (motif ou dictionnaire du pack) pour ce type. Relancer ensuite la mesure sur le même échantillon.</li>
+<ul><li><strong>Priorité haute.</strong> Type « matricule » : 1 sur 2 occurrence(s) non masquée(s). Ajouter ou corriger une règle de détection (motif ou dictionnaire du pack) pour ce type. Après correction : (a) relancer sur le même échantillon, pour vérifier que les fuites connues sont corrigées ; (b) mesurer un nouvel échantillon, jamais utilisé pour corriger, pour estimer le nouveau taux. Un meilleur résultat sur le même échantillon n&#x27;est pas une preuve générale.</li>
 <li><strong>Priorité moyenne.</strong> Relecture faite avec les propositions du Sas : refaire la relecture sans propositions. Les propositions viennent de l&#x27;outil mesuré et peuvent orienter les annotateurs vers ses propres résultats. Importer à nouveau avec --sans-propositions, relire, puis relancer la mesure.</li>
 <li><strong>Priorité moyenne.</strong> 1 PDF probablement scanné(s) hors périmètre. Passer ces PDF à l&#x27;OCR, les importer à nouveau, puis relancer la mesure.</li>
 <li><strong>Priorité basse.</strong> Échantillon de 5 document(s) : intervalle de confiance large. Pour une précision d&#x27;environ ±5 points dans le cas le plus défavorable, prévoir 385 documents relus ; ±10 points : 97 documents.</li></ul>

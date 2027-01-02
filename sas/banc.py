@@ -86,12 +86,15 @@ def analyse_sortie(texte: str, entites: list[dict], sortie: str) -> dict:
     Returns:
         ``valide`` (False when the output is empty or has nothing to do with the
         input, so no rate can be drawn from it), ``fuites`` (forgotten
-        ``(type, value)`` pairs), ``mots`` (forgotten words), and the counters
+        ``(type, value)`` pairs), ``details`` (the same leaks with their position
+        and how they were found: ``mot_conserve``, ``mot_ajoute`` or
+        ``ecriture_differente``), ``mots`` (forgotten words), and the counters
         ``non_annotes`` and ``conserves`` of the unannotated words and of those that
         reached the output.
     """
     ents = sorted(entites, key=lambda e: e["debut"])
-    resultat = {"valide": True, "fuites": [], "mots": set(), "non_annotes": 0, "conserves": 0}
+    resultat = {"valide": True, "fuites": [], "details": [], "mots": set(), "non_annotes": 0, "conserves": 0}
+    origine: dict[int, str] = {}
     if texte.strip() and not sortie.strip():
         return {**resultat, "valide": False}
     orig = _jetons(texte)
@@ -121,6 +124,7 @@ def analyse_sortie(texte: str, entites: list[dict], sortie: str) -> dict:
     for i, e in enumerate(qui):
         if e is not None and i in apparies and len(orig[i][0]) >= 2 and orig[i][0] not in particules:
             perdue[e] = True
+            origine[e] = "mot_conserve"
             resultat["mots"].add(orig[i][0])
     # A word of an annotated value that the tool added somewhere else in its output.
     deja = Counter(orig[i][0] for e, i in ((e, i) for i, e in enumerate(qui) if e is not None) if i in apparies and perdue[e])
@@ -133,6 +137,7 @@ def analyse_sortie(texte: str, entites: list[dict], sortie: str) -> dict:
                 continue
             if en_sortie[m] - libres_orig[m] - deja[m] > 0:
                 perdue[k] = True
+                origine[k] = "mot_ajoute"
                 deja[m] += 1
                 resultat["mots"].add(m)
                 break
@@ -154,9 +159,30 @@ def analyse_sortie(texte: str, entites: list[dict], sortie: str) -> dict:
         for k in indices:
             if reste > 0 and not perdue[k]:
                 perdue[k] = True
+                origine[k] = "ecriture_differente"
                 reste -= 1
     resultat["fuites"] = [(e["type"], texte[e["debut"]:e["fin"]]) for k, e in enumerate(ents) if perdue[k]]
+    resultat["details"] = [
+        {"type": e["type"], "valeur": texte[e["debut"]:e["fin"]], "debut": e["debut"], "fin": e["fin"], "origine": origine[k]}
+        for k, e in enumerate(ents) if perdue[k]
+    ]
     return resultat
+
+
+def evaluable(texte: str, e: dict) -> bool:
+    """Tell whether the leak rule can evaluate an annotated value.
+
+    The rule looks at the words of two characters or more (without the particles) and, for a value
+    with several words or with digits, at its letters and digits once joined (five at least). A value
+    with neither, such as a single character, can never be counted as a leak. The rule itself is not
+    changed by this check: it only lets the report count the values it cannot see.
+    """
+    valeur = texte[e["debut"]:e["fin"]]
+    particules = {plier(p) for p in PARTICULES}
+    if any(len(j[0]) >= 2 and j[0] not in particules for j in _jetons(valeur)):
+        return True
+    compact = _compact(valeur)
+    return len(compact) >= LONGUEUR_MIN_COMPACT and (len(_jetons(valeur)) > 1 or any(c.isdigit() for c in compact))
 
 
 def mots(s: str) -> Counter:
@@ -217,9 +243,10 @@ def evalue(docs: list[dict], det: Detecteur) -> dict:
     exacts = bloques = trop = jetons = 0
     formats, touches = Counter(), Counter()
     signales = alertes = mots_doute = 0
-    invalides, non_annotes, conserves = [], 0, 0
+    invalides, non_annotes, conserves, details, non_evaluables = [], 0, 0, [], 0
     for doc in docs:
         t, ents = doc["texte"], sorted(doc["entites"], key=lambda e: e["debut"])
+        non_evaluables += sum(not evaluable(t, e) for e in ents)
         coffre, debut = Coffre(det), time.perf_counter()
         formats[doc.get("format", "")] += 1
         for e in ents:
@@ -245,6 +272,11 @@ def evalue(docs: list[dict], det: Detecteur) -> dict:
         alertes += bool(doutes)
         mots_doute += len(doutes)
         if perdues:
+            couvertes = det.detecte(t)
+            for d in analyse["details"]:
+                dedans = [c for c in couvertes if c.debut < d["fin"] and d["debut"] < c.fin]
+                entierement = any(c.debut <= d["debut"] and d["fin"] <= c.fin for c in dedans)
+                details.append({**d, "doc": doc["id"], "couverture": "totale" if entierement else "partielle" if dedans else "aucune"})
             signales += restants <= vus | {"de", "du", "le", "la", "dos", "el"}  # each forgotten fragment is flagged
             fuites.append((doc["id"], perdues))
             touches[doc.get("format", "")] += 1
@@ -254,7 +286,7 @@ def evalue(docs: list[dict], det: Detecteur) -> dict:
             trop += not any(a < e["fin"] and e["debut"] < b for a, b in places for e in ents)
     return {"docs": len(docs), "fuites": fuites, "total": total, "rates": rates, "exacts": exacts, "bloques": bloques,
             "trop": trop, "formats": formats, "signales": signales, "alertes": alertes, "mots_doute": mots_doute, "touches": touches, "jetons": jetons, "ms": statistics.median(temps) if temps else 0,
-            "invalides": invalides, "mots_non_annotes": non_annotes, "mots_conserves": conserves}
+            "invalides": invalides, "mots_non_annotes": non_annotes, "mots_conserves": conserves, "details": details, "non_evaluables": non_evaluables}
 
 
 def wilson(k: int, n: int) -> tuple[float, float]:

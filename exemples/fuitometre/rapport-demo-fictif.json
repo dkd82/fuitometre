@@ -4,7 +4,7 @@
   "titre": "Rapport du Fuitomètre",
   "sous_titre": "Mesure des fuites résiduelles de la pseudonymisation",
   "destinataires": "DSI et DPO",
-  "date": "2026-12-31",
+  "date": "2027-01-02",
   "connecteur": {
     "type": "sas",
     "nom": "rh"
@@ -164,7 +164,8 @@
     "documents_fuites_signalees": 0,
     "mots_non_annotes": 115,
     "mots_non_annotes_conserves": 115,
-    "taux_texte_conserve_pourcent": 100.0
+    "taux_texte_conserve_pourcent": 100.0,
+    "valeurs_non_evaluables": 0
   },
   "tracabilite": {
     "version_outil": "0.2.1",
@@ -175,7 +176,7 @@
     {
       "priorite": "haute",
       "sujet": "Type « matricule » : 1 sur 2 occurrence(s) non masquée(s)",
-      "action": "Ajouter ou corriger une règle de détection (motif ou dictionnaire du pack) pour ce type. Relancer ensuite la mesure sur le même échantillon."
+      "action": "Ajouter ou corriger une règle de détection (motif ou dictionnaire du pack) pour ce type. Après correction : (a) relancer sur le même échantillon, pour vérifier que les fuites connues sont corrigées ; (b) mesurer un nouvel échantillon, jamais utilisé pour corriger, pour estimer le nouveau taux. Un meilleur résultat sur le même échantillon n'est pas une preuve générale."
     },
     {
       "priorite": "moyenne",
