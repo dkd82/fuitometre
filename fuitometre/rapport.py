@@ -37,6 +37,11 @@ from .espace import (
 from .reference import occurrences_non_annotees
 
 FICHIER_RAPPORT = "rapport-fuitometre.html"
+METHODE_APRES_CORRECTION = (
+    "Après correction : (a) relancer sur le même échantillon, pour vérifier que les fuites connues sont corrigées ; "
+    "(b) mesurer un nouvel échantillon, jamais utilisé pour corriger, pour estimer le nouveau taux. "
+    "Un meilleur résultat sur le même échantillon n'est pas une preuve générale."
+)
 
 
 def _pourcent(numerateur: float, denominateur: float) -> float | None:
@@ -119,7 +124,7 @@ def construire_recommandations(stats: dict) -> list[dict]:
         recos.append({
             "priorite": priorite,
             "sujet": f"Type « {nom} » : {t['non_masquees']} sur {t['presentes']} occurrence(s) non masquée(s)",
-            "action": action + " Relancer ensuite la mesure sur le même échantillon.",
+            "action": action + " " + METHODE_APRES_CORRECTION,
         })
     recos.sort(key=lambda r: ordre[r["priorite"]])
     global_taux = stats["taux_fuite"]["taux_pourcent"] or 0.0
@@ -186,30 +191,31 @@ def _paire_comparable(espace: str | Path, a: str, b: str) -> bool:
     return True
 
 
-def construire_statistiques(
+def mesurer_espace(
     espace: str | Path,
     pack: str | None = None,
     partiel: bool = False,
-    fictif: bool = False,
     connecteur: str | Connecteur | None = None,
     reference: str | None = None,
 ) -> dict:
-    """Compute the report aggregates from the reviewed annotations.
+    """Replay the masking tool on the reviewed documents and apply the leak rule.
+
+    This is the single place where the leak rule is applied: the report and the
+    ``fuites`` command both call it, so their totals cannot differ.
 
     Arguments:
         espace: Working folder containing the documents and their annotations.
         pack: Detection pack to replay, or ``None`` to reuse the one from the import.
-        partiel: Accept a report limited to the documents already reviewed.
-        fictif: Add the "Exemple fictif" mention to the produced report.
-        reference: Whose annotations are the reference: an annotator name, ``union``
-            or ``intersection``; ``None`` when a single annotator reviewed.
-        connecteur: Masking tool to measure: ``None`` or ``"sas"`` for the Sas, a
-            specification ``cmd:...`` or ``py:module:function``, or a ``Connecteur``.
+        partiel: Accept a measurement limited to the documents already reviewed.
+        connecteur: Masking tool, see :func:`construire_statistiques`.
+        reference: Annotation reference, see :func:`construire_statistiques`.
 
     Returns:
-        JSON-serializable dictionary containing the scope, the leak rate with
-        its confidence interval, the results by type and by format, and the
-        complementary indicators.
+        The manifest, the reviewed documents and the result of the measurement, with the
+        elements the report needs (reference, annotators, agreements, tool description).
+
+    Raises:
+        MesureInvalide: If the output of the tool is not the masked text.
     """
     manifeste = lire_manifeste(espace)
     docs, restants = _documents_annotes(espace, partiel=partiel, reference=reference)
@@ -245,6 +251,43 @@ def construire_statistiques(
             "la sortie de l'outil n'est pas le texte masqué (sortie vide, message d'erreur ou texte sans rapport avec l'original). "
             "Aucun taux de fuite n'est calculé : il ne vaudrait pas « sans fuite »."
         )
+    return {
+        "manifeste": manifeste, "docs": docs, "restants": restants, "mode_reference": mode_reference,
+        "noms_reference": noms_reference, "actifs": actifs, "accords": accords, "type_outil": type_outil,
+        "resultat": resultat, "pack_affiche": pack_affiche, "mode_affiche": mode_affiche,
+    }
+
+
+def construire_statistiques(
+    espace: str | Path,
+    pack: str | None = None,
+    partiel: bool = False,
+    fictif: bool = False,
+    connecteur: str | Connecteur | None = None,
+    reference: str | None = None,
+) -> dict:
+    """Compute the report aggregates from the reviewed annotations.
+
+    Arguments:
+        espace: Working folder containing the documents and their annotations.
+        pack: Detection pack to replay, or ``None`` to reuse the one from the import.
+        partiel: Accept a report limited to the documents already reviewed.
+        fictif: Add the "Exemple fictif" mention to the produced report.
+        reference: Whose annotations are the reference: an annotator name, ``union``
+            or ``intersection``; ``None`` when a single annotator reviewed.
+        connecteur: Masking tool to measure: ``None`` or ``"sas"`` for the Sas, a
+            specification ``cmd:...`` or ``py:module:function``, or a ``Connecteur``.
+
+    Returns:
+        JSON-serializable dictionary containing the scope, the leak rate with
+        its confidence interval, the results by type and by format, and the
+        complementary indicators.
+    """
+    mesure = mesurer_espace(espace, pack=pack, partiel=partiel, connecteur=connecteur, reference=reference)
+    manifeste, docs, restants = mesure["manifeste"], mesure["docs"], mesure["restants"]
+    mode_reference, noms_reference = mesure["mode_reference"], mesure["noms_reference"]
+    actifs, accords, type_outil = mesure["actifs"], mesure["accords"], mesure["type_outil"]
+    resultat, pack_affiche, mode_affiche = mesure["resultat"], mesure["pack_affiche"], mesure["mode_affiche"]
     manquantes = [occurrences_non_annotees(doc["texte"], doc["entites"]) for doc in docs]
     n = resultat["docs"]
     k = len(resultat["fuites"])

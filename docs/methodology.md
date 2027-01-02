@@ -29,6 +29,15 @@ It is reported with a 95% Wilson score confidence interval, which behaves better
 
 Only annotated direct data is counted. Indirect data such as salary, a rare job title, health information or context is not covered, even though it can enable re-identification. A document blocked by the Sas safety check stays in the denominator but is not counted as a leak, since nothing was sent. Useless maskings measure friction, not leakage.
 
+## After a fix
+
+Re-measuring on the same documents and measuring new documents do not answer the same question:
+
+- **Same sample**: checks that the known leaks are fixed. A better result is not a general proof, because the tool was tuned on those very documents.
+- **New sample, never used to correct the tool**: estimates the new rate, with its confidence interval. Fuitomètre cannot check that the sample was never used to correct the tool; the person in charge attests it.
+
+`comparer` reads the sample fingerprints and states which case applies. The `fuites` command lists the unmasked values locally with the same rule as the report; its file contains real values and stays in `donnees/`.
+
 ## Limitations
 
 The report displays the limitations that apply to each run. In particular:

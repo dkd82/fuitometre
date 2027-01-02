@@ -1409,3 +1409,185 @@ def test_un_rapport_refuse_renomme_l_ancien_avec_sa_date(tmp_path, capsys):
     assert code == 2
     assert "renommé" in sortie.err and "ANCIEN" in sortie.err and "ne correspond plus" in sortie.err
     assert not html.exists()
+
+
+# --- commande « fuites » : liste locale des valeurs non masquées --------------------------------------------------
+
+REF = "REF-7741"
+TEXTE_FUITES = f"{FOND} Marie Dupont a présenté le budget. Le dossier {REF} est ouvert. Rappeler le 06 12 34 56 78."
+
+
+def _espace_fuites(tmp_path, texte=TEXTE_FUITES, valeurs=(("PERSONNE", "Marie Dupont"), ("MATRICULE", REF), ("TELEPHONE", "06 12 34 56 78"))):
+    from fuitometre.espace import enregistrer_annotation
+
+    source = tmp_path / "src"
+    source.mkdir(parents=True, exist_ok=True)
+    (source / "a.txt").write_text(texte, encoding="utf-8")
+    espace = tmp_path / "espace"
+    manifeste = importer_dossier(source, espace)
+    entites = [{"type": t, "debut": texte.index(v), "fin": texte.index(v) + len(v)} for t, v in valeurs]
+    enregistrer_annotation(espace, manifeste["documents"][0]["id"], entites, relu=True)
+    return espace
+
+
+def _outil_fuites():
+    from fuitometre.connecteurs import Connecteur
+
+    # Masque le nom et le numéro, oublie la référence.
+    return Connecteur("python", "essai", lambda t: t.replace("Marie Dupont", "[PERSONNE_1]").replace("06 12 34 56 78", "[TEL_1]"))
+
+
+def test_fuites_donnent_les_memes_totaux_que_le_rapport(tmp_path):
+    from fuitometre.fuites import lister_fuites
+
+    espace = _espace_fuites(tmp_path)
+    for connecteur in (_outil_fuites(), None):
+        stats = construire_statistiques(espace, connecteur=connecteur)
+        liste = lister_fuites(espace, connecteur=connecteur)
+        assert liste["documents_avec_fuite"] == stats["taux_fuite"]["documents_avec_fuite"]
+        assert liste["documents"] == stats["taux_fuite"]["documents"]
+        assert liste["par_type"] == {t["type"]: t["non_masquees"] for t in stats["par_type"] if t["non_masquees"]}
+        assert liste["valeurs_non_masquees"] == sum(t["non_masquees"] for t in stats["par_type"])
+    assert liste["valeurs_non_masquees"] >= 0
+
+
+def test_fuites_detail_type_valeur_contexte_document_et_cause(tmp_path):
+    from fuitometre.fuites import lister_fuites
+
+    espace = _espace_fuites(tmp_path)
+    liste = lister_fuites(espace, connecteur=_outil_fuites())
+    assert liste["par_type"] == {"MATRICULE": 1}
+    fuite = liste["fuites"][0]
+    assert fuite["type"] == "MATRICULE" and fuite["valeur"] == REF
+    assert REF in fuite["contexte"] and "dossier" in fuite["contexte"] and len(fuite["contexte"]) < 120
+    assert fuite["document"] == "a.txt"
+    # Outil externe : rien ne démontre la cause, on ne l'invente pas.
+    assert fuite["cause"] == "a_examiner"
+    assert "à examiner" in fuite["cause_texte"].lower()
+
+
+def test_fuites_cause_demontrable_seulement(tmp_path):
+    from fuitometre.connecteurs import Connecteur
+    from fuitometre.fuites import lister_fuites
+
+    texte = f"{FOND} Marie Dupont a présenté le budget."
+    espace = _espace_fuites(tmp_path, texte, (("PERSONNE", "Marie Dupont"),))
+    ajoute = Connecteur("python", "x", lambda t: t.replace("Marie Dupont", "[P]") + " Dupont")
+    assert lister_fuites(espace, connecteur=ajoute)["fuites"][0]["cause"] == "mot_ajoute"
+    # Un mot resté en place : rien ne dit pourquoi, on ne l'invente pas.
+    en_place = Connecteur("python", "x", lambda t: t.replace("Marie Dupont", "Marie [P]"))
+    assert lister_fuites(espace, connecteur=en_place)["fuites"][0]["cause"] == "a_examiner"
+    # Numéro retrouvé sous une autre écriture : démontrable.
+    espace_tel = _espace_fuites(tmp_path / "t", f"{FOND} Rappeler le 06 12 34 56 78 demain.", (("TELEPHONE", "06 12 34 56 78"),))
+    autre_ecriture = Connecteur("python", "x", lambda t: t.replace("06 12 34 56 78", "+33612345678"))
+    assert lister_fuites(espace_tel, connecteur=autre_ecriture)["fuites"][0]["cause"] == "ecriture_differente"
+    # Sas : la cause « non détecté » n'est donnée que si aucune règle ne couvre la valeur.
+    espace2 = _espace_fuites(tmp_path / "b", f"{FOND} Le dossier ZX-9 est ouvert.", (("MATRICULE", "ZX-9"),))
+    fuite = lister_fuites(espace2)["fuites"][0]
+    assert fuite["cause"] == "non_detecte" and "aucune règle" in fuite["cause_texte"].lower()
+
+
+def test_fuites_regroupent_les_cas_semblables_avec_une_piste_generique(tmp_path):
+    from fuitometre.connecteurs import Connecteur
+    from fuitometre.fuites import lister_fuites
+
+    texte = f"{FOND} Dossiers REF-7741, REF-8812 et REF-9034 ouverts. Client Karim Benali."
+    valeurs = (("MATRICULE", "REF-7741"), ("MATRICULE", "REF-8812"), ("MATRICULE", "REF-9034"), ("PERSONNE", "Karim Benali"))
+    espace = _espace_fuites(tmp_path, texte, valeurs)
+    outil = Connecteur("python", "x", lambda t: t)  # ne masque rien
+    liste = lister_fuites(espace, connecteur=outil)
+    groupes = {g["type"]: g for g in liste["groupes"]}
+    assert groupes["MATRICULE"]["nombre"] == 3 and groupes["PERSONNE"]["nombre"] == 1
+    assert groupes["MATRICULE"]["piste"].startswith("motif")
+    assert groupes["PERSONNE"]["piste"].startswith("dictionnaire")
+    assert len(liste["groupes"]) == 2
+
+
+def test_fuites_fichier_local_protege_exclu_du_rapport_et_purge(tmp_path, capsys, caplog):
+    from fuitometre.fuites import lister_fuites
+
+    espace = _espace_fuites(tmp_path)
+    with caplog.at_level("DEBUG"):
+        liste = lister_fuites(espace, connecteur=_outil_fuites())
+    fichiers = [Path(liste["fichier_md"]), Path(liste["fichier_json"])]
+    donnees = (espace / "donnees").resolve()
+    for f in fichiers:
+        assert f.is_file() and donnees in f.resolve().parents            # 1. reste dans donnees/
+        assert REF in f.read_text(encoding="utf-8")                      # données réelles
+        if os.name != "nt":
+            assert f.stat().st_mode & 0o777 == 0o600
+    md = fichiers[0].read_text(encoding="utf-8")
+    assert "ATTENTION" in md.splitlines()[0] and "valeurs réelles" in md.splitlines()[0]   # 2. avertissement visible
+    assert json.loads(fichiers[1].read_text(encoding="utf-8"))["avertissement"].startswith("ATTENTION")
+    # 3. exclu du rapport : ni valeur ni fichier
+    rapport = generer_rapport(espace, connecteur=_outil_fuites(), pdf=False, dpia=True)
+    for cle in ("html", "json", "dpia"):
+        contenu = Path(rapport[cle]).read_text(encoding="utf-8")
+        assert REF not in contenu and "Marie Dupont" not in contenu and "fuites.md" not in contenu, cle
+    assert not any("fuites" in p.name for p in (espace / "rapports").iterdir())
+    # Aucune valeur réelle dans les journaux.
+    assert REF not in caplog.text and "Marie Dupont" not in caplog.text
+    # 4. supprimé par purger
+    assert cli.main(["purger", "--espace", str(espace), "--oui"]) == 0
+    assert not any(f.exists() for f in fichiers)
+    assert not (espace / "donnees").exists()
+
+
+def test_fuites_console_sans_valeur_reelle(tmp_path, capsys):
+    espace = _espace_fuites(tmp_path)
+    # Connecteur de ligne de commande : écrit la sortie sans masquer la référence.
+    script = tmp_path / "outil.py"
+    script.write_text(
+        "import sys\nt=sys.stdin.read()\nsys.stdout.write(t.replace('Marie Dupont','[P]').replace('06 12 34 56 78','[T]'))\n",
+        encoding="utf-8",
+    )
+    code = cli.main(["fuites", "--espace", str(espace), "--connecteur", f"cmd:{sys.executable} {script}"])
+    sortie = capsys.readouterr()
+    assert code == 0
+    for valeur in (REF, "Marie Dupont", "06 12 34 56 78", "dossier REF"):
+        assert valeur not in sortie.out and valeur not in sortie.err
+    assert "matricule" in sortie.out.lower() and "donnees" in sortie.out and "valeurs réelles" in sortie.out
+    assert cli.main(["fuites", "--espace", str(tmp_path / "vide")]) == 2
+
+
+def test_comparer_dit_ce_que_chaque_cas_permet_de_conclure(capsys):
+    from fuitometre.comparaison import comparer, rendre_texte
+
+    def mesure(taux, ic, empreinte):
+        return {
+            "date": "2027-01-02",
+            "taux_fuite": {"taux_pourcent": taux, "ic95_pourcent": ic, "documents": 40, "documents_avec_fuite": round(taux * 0.4)},
+            "par_type": [{"type": "MATRICULE", "taux_fuite_pourcent": taux}],
+            "tracabilite": {"empreinte_jeu_mesure": empreinte},
+        }
+
+    avant = mesure(30.0, [18.0, 45.0], "a" * 64)
+    # a) même échantillon : vérifie les fuites connues, ne prouve rien en général.
+    meme = comparer(avant, mesure(5.0, [1.0, 16.0], "a" * 64))
+    assert meme["lecture"] == "verification_corrections" and meme["preuve_generale"] is False
+    assert "fuites connues" in meme["conclusion"] and "pas" in meme["conclusion"]
+    assert "ne chevauchent pas" not in meme["verdict"]          # aucune significativité annoncée sur le même échantillon
+    texte = rendre_texte(meme)
+    assert "Même échantillon" in texte and "fuites connues" in texte
+    # b) nouvel échantillon : estime le nouveau taux, à condition de n'avoir jamais servi à corriger.
+    autre = comparer(avant, mesure(5.0, [1.0, 16.0], "b" * 64))
+    assert autre["lecture"] == "estimation_nouveau_taux"
+    assert "jamais servi à corriger" in autre["conclusion"]
+    assert autre["preuve_generale"] is True
+    # Le même résultat meilleur sur le même échantillon n'est jamais présenté comme une preuve générale.
+    assert meme["preuve_generale"] is False and "preuve" in meme["conclusion"]
+    # Sans empreinte : on ne sait pas, on le dit.
+    inconnu = comparer(avant, {**mesure(5.0, [1.0, 16.0], None), "tracabilite": {}})
+    assert inconnu["lecture"] == "indetermine" and "empreinte" in inconnu["conclusion"]
+    # Même échantillon, hausse : à examiner.
+    hausse = comparer(avant, mesure(45.0, [30.0, 60.0], "a" * 64))
+    assert "nouvelles fuites" in hausse["conclusion"] or "à examiner" in hausse["conclusion"].lower()
+
+
+def test_les_recommandations_distinguent_verification_et_nouvel_echantillon(tmp_path):
+    espace = _espace_fuites(tmp_path)
+    stats = construire_statistiques(espace, connecteur=_outil_fuites())
+    action = stats["recommandations"][0]["action"]
+    assert "même échantillon" in action and "fuites connues" in action
+    assert "nouvel échantillon" in action and "jamais utilisé pour corriger" in action
+    assert "pour estimer le nouveau taux" in action

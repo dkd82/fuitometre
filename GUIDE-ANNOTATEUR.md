@@ -43,6 +43,15 @@ Ne marquez pas les mots ordinaires (« bonjour », « contrat », « service »)
 - Ne modifiez pas le texte : la page ne le permet pas ; les positions sont enregistrées en caractères.
 - En cas d'erreur, ne fermez pas l'onglet avant d'avoir noté le message et prévenu le responsable.
 
+## Après une correction
+
+`fuitometre fuites --espace …` (avec le même `--connecteur` que `rapport`) écrit en local la liste des valeurs non masquées, avec un court contexte et une piste générique pour le technicien. Elle contient des valeurs réelles : gardez-la sur ce poste, la purge la supprime. Une fois l'outil corrigé :
+
+1. **Même échantillon** : mesurer de nouveau pour vérifier que les fuites connues sont corrigées. Cela ne prouve pas que le taux a baissé en général, puisque l'outil a été réglé sur ces documents.
+2. **Nouvel échantillon, jamais utilisé pour corriger l'outil** : le mesurer pour estimer le nouveau taux. Fuitomètre ne peut pas vérifier que l'échantillon est vraiment nouveau : c'est à vous de l'attester.
+
+`comparer` dit ce que chaque cas permet de conclure.
+
 ## À la fin
 
 Le responsable exporte le JSONL, produit le rapport DSI/DPO, puis lance la commande de purge du README pour supprimer documents importés, annotations et exports locaux. Le rapport agrégé peut être conservé : il ne contient aucune valeur réelle.

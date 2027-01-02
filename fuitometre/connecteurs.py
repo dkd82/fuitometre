@@ -165,7 +165,7 @@ def evalue_connecteur(docs: list[dict], connecteur: Connecteur) -> dict:
     """
     total, rates, fuites = Counter(), Counter(), []
     formats, touches = Counter(), Counter()
-    invalides, non_annotes, conserves = [], 0, 0
+    invalides, non_annotes, conserves, details = [], 0, 0, []
     for doc in docs:
         texte, ents = doc["texte"], sorted(doc["entites"], key=lambda e: e["debut"])
         formats[doc.get("format", "")] += 1
@@ -179,6 +179,7 @@ def evalue_connecteur(docs: list[dict], connecteur: Connecteur) -> dict:
         conserves += analyse["conserves"]
         for typ, _valeur in analyse["fuites"]:
             rates[typ] += 1
+        details += [{**d, "doc": doc["id"], "couverture": None} for d in analyse["details"]]
         if analyse["fuites"]:
             fuites.append((doc["id"], analyse["fuites"]))
             touches[doc.get("format", "")] += 1
@@ -186,4 +187,5 @@ def evalue_connecteur(docs: list[dict], connecteur: Connecteur) -> dict:
         "docs": len(docs), "fuites": fuites, "total": total, "rates": rates, "exacts": 0, "bloques": 0,
         "trop": 0, "formats": formats, "signales": 0, "alertes": 0, "mots_doute": 0, "touches": touches,
         "jetons": 0, "ms": 0, "invalides": invalides, "mots_non_annotes": non_annotes, "mots_conserves": conserves,
+        "details": details,
     }

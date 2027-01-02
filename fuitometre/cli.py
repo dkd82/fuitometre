@@ -1,7 +1,7 @@
 """Fuitomètre command line, entirely local.
 
 Each subcommand operates on a workspace on disk and makes no network call:
-``importer``, ``annoter``, ``exporter``, ``rapport``, ``accord``, ``comparer``, ``demo`` and ``purger``.
+``importer``, ``annoter``, ``exporter``, ``rapport``, ``fuites``, ``accord``, ``comparer``, ``demo`` and ``purger``.
 The ``_commande_*`` functions return the process exit code and write the
 messages intended for the user.
 
@@ -35,6 +35,7 @@ from .espace import (
     lire_manifeste,
     purger_espace,
 )
+from .fuites import lister_fuites
 from .ocr import OcrIndisponible
 from .ocr import verifier_disponible as verifier_ocr
 from .rapport import generer_rapport
@@ -107,6 +108,17 @@ def construire_parseur() -> argparse.ArgumentParser:
     rap.add_argument("--delai", type=float, default=60.0, help="Délai maximal par document pour cmd: (secondes, défaut : 60)")
     rap.add_argument("--pdf", action="store_true", help="Écrire aussi le rapport en PDF (pip install \"fuitometre[pdf]\")")
     rap.add_argument("--dpia", action="store_true", help="Écrire aussi l'annexe pré-remplie pour l'AIPD (Markdown)")
+
+    fui = sous.add_parser("fuites", aliases=["leaks"], help="Lister en local les valeurs non masquées (fichier contenant des valeurs réelles)")
+    fui.add_argument("--espace", default=ESPACE_DEFAUT)
+    fui.add_argument("--pack", default=None, help="Pack de détection (défaut : celui de l'import)")
+    fui.add_argument("--partiel", action="store_true", help="Accepter une liste sur les seuls documents relus")
+    fui.add_argument("--reference", default=None, help="Annotateur de référence, union ou intersection (si plusieurs ont relu)")
+    fui.add_argument(
+        "--connecteur", default="sas",
+        help="Outil de masquage à mesurer : sas (défaut), cmd:<commande> ou py:<module>:<fonction>",
+    )
+    fui.add_argument("--delai", type=float, default=60.0, help="Délai maximal par document pour cmd: (secondes, défaut : 60)")
 
     acc = sous.add_parser("accord", aliases=["agreement"], help="Mesurer l'accord entre deux annotateurs")
     acc.add_argument("--espace", default=ESPACE_DEFAUT)
@@ -339,6 +351,28 @@ def _commande_rapport(o) -> int:
     return 0
 
 
+def _commande_fuites(o) -> int:
+    """Run ``fuites``: write the local list of unmasked values and print counters only."""
+    try:
+        liste = lister_fuites(
+            o.espace, pack=o.pack, partiel=o.partiel, connecteur=_connecteur(o), reference=o.reference,
+        )
+    except (ExportIncomplet, AucunDocumentImportable, PdfIndisponible, ErreurConnecteur, ErreurMesure) as e:
+        print(f"Liste refusée : {e}", file=sys.stderr)
+        return 2
+    _avertir_sans_modele()
+    print(
+        f"{liste['valeurs_non_masquees']} valeur(s) non masquée(s) dans {liste['documents_avec_fuite']} "
+        f"document(s) sur {liste['documents']} (même règle que le rapport)."
+    )
+    for typ, n in sorted(liste["par_type"].items(), key=lambda x: (-x[1], x[0])):
+        print(f"  {typ.lower().replace('_', ' ')} : {n}")
+    print(f"{len(liste['groupes'])} groupe(s) de cas semblables, avec une piste générique pour chacun.")
+    print(f"Liste détaillée : {liste['fichier_md']}")
+    print("ATTENTION : ce fichier contient des valeurs réelles. Il reste dans donnees/ et est supprimé par « purger ».")
+    return 0
+
+
 def _commande_accord(o) -> int:
     """Run ``accord`` and print the agreement between two annotators."""
     actifs = annotateurs_actifs(o.espace)
@@ -458,6 +492,7 @@ def main(argv: list[str] | None = None) -> int:
         "export": "exporter",
         "report": "rapport",
         "compare": "comparer",
+        "leaks": "fuites",
         "agreement": "accord",
         "purge": "purger",
         "supprimer": "purger",
@@ -475,6 +510,8 @@ def main(argv: list[str] | None = None) -> int:
             return _commande_rapport(o)
         if o.commande == "accord":
             return _commande_accord(o)
+        if o.commande == "fuites":
+            return _commande_fuites(o)
         if o.commande == "comparer":
             return _commande_comparer(o)
         if o.commande in ("demo", "démo"):

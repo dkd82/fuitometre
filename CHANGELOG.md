@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `fuites` command: a local list of the values a masking tool left readable, for the technician. It accepts `--connecteur` like `rapport` and applies exactly the same leak rule (one shared function, a test checks the totals). Each leak gives its type, value, short context and document, and a cause only when it can be shown (no rule covers the value, partial detection, word added elsewhere, other written form), otherwise "to examine". Similar cases are grouped with a generic track (dictionary, pattern or setting); the tool is never modified. The file contains real values: it stays in `donnees/fuites/`, starts with a visible warning, is never read by the report and is removed by `purger`. The console and the logs show counters only.
+
+### Changed
+
+- After a correction, the method is now: (a) same sample to check that the known leaks are fixed, (b) a new sample never used to correct, to estimate the new rate. Recommendations say so, and `comparer` states what each case allows to conclude; a better result on the same sample is never presented as a general proof.
+- README, guides and pilot page (French and English) state that Fuitomètre does not sell a masking tool and that the Sas is only an example.
+
 ## [0.2.1] - 2026-12-31
 
 ### Fixed

@@ -41,6 +41,7 @@ DOSSIER_RAPPORTS = "rapports"
 SOUS_DOCUMENTS = "documents"
 SOUS_ANNOTATIONS = "annotations"
 SOUS_EXPORT = "export"
+SOUS_FUITES = "fuites"
 FICHIER_MANIFESTE = "manifeste.json"
 EXPORT_DEFAUT = "annotes.jsonl"
 

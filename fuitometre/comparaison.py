@@ -41,7 +41,14 @@ def comparer(avant: dict, apres: dict) -> dict:
 
     Returns:
         Dictionary with the rate change, per-type changes, whether the two
-        measurements used the same sample, and a plain-language verdict.
+        measurements used the same sample, a plain-language verdict, and what
+        the comparison allows to conclude (``lecture``, ``conclusion``).
+
+        On the same sample (``verification_corrections``) the comparison only checks that
+        the known leaks are fixed: ``preuve_generale`` is always false, because the tool
+        was tuned on those very documents. On a different sample (``estimation_nouveau_taux``)
+        it estimates the new rate, provided the sample was never used to correct the tool.
+        Without a fingerprint on both sides (``indetermine``) nothing general is claimed.
     """
     a, b = avant["taux_fuite"], apres["taux_fuite"]
     ta, tb = a["taux_pourcent"] or 0.0, b["taux_pourcent"] or 0.0
@@ -65,13 +72,50 @@ def comparer(avant: dict, apres: dict) -> dict:
             "variation_points": None if fa is None or fb is None else round(fb - fa, 2),
         })
 
+    sans_empreinte = not (emp_a and emp_b)
     if delta < 0:
         sens = "baisse"
     elif delta > 0:
         sens = "hausse"
     else:
         sens = "stable"
-    if sens == "stable":
+    if meme_echantillon:
+        lecture, preuve_generale = "verification_corrections", False
+        verdict = f"Même échantillon : le taux passe de {ta:.1f} % à {tb:.1f} % ({delta:+.1f} point(s))."
+        if sens == "baisse":
+            conclusion = (
+                "Sur les mêmes documents, cela permet de vérifier que les fuites connues sont corrigées. "
+                "Ce n'est pas une preuve que le taux baisse en général : l'outil a été réglé sur ces mêmes documents, "
+                "et l'intervalle de confiance ne vaut pas ici pour d'autres documents. "
+                "Pour estimer le nouveau taux, mesurez un nouvel échantillon, jamais utilisé pour corriger."
+            )
+        elif sens == "hausse":
+            conclusion = (
+                "Sur les mêmes documents, le taux monte : une correction a pu créer de nouvelles fuites. "
+                "À examiner avec la commande « fuites » avant toute autre conclusion."
+            )
+        else:
+            conclusion = (
+                "Sur les mêmes documents, le taux ne change pas : les fuites connues ne sont pas corrigées, ou rien n'a changé "
+                "dans l'outil. Ce n'est pas non plus une preuve générale."
+            )
+    elif sans_empreinte:
+        lecture, preuve_generale = "indetermine", False
+        verdict = None
+        conclusion = (
+            "Au moins une des deux mesures n'a pas d'empreinte d'échantillon : on ne peut pas dire si c'est le même échantillon. "
+            "Lisez le résultat comme une vérification sur des cas connus, pas comme une preuve générale."
+        )
+    else:
+        lecture, preuve_generale = "estimation_nouveau_taux", separes
+        verdict = None
+        conclusion = (
+            "Échantillons différents : la comparaison permet d'estimer le nouveau taux, à condition que le nouvel échantillon "
+            "n'ait jamais servi à corriger l'outil. Fuitomètre ne peut pas le vérifier : c'est à vous de l'attester."
+        )
+    if verdict is not None:
+        pass
+    elif sens == "stable":
         verdict = "Taux de fuite inchangé."
     elif separes:
         verdict = f"{sens.capitalize()} du taux de fuite de {abs(delta):.1f} point(s), les intervalles de confiance ne se chevauchent pas."
@@ -97,6 +141,9 @@ def comparer(avant: dict, apres: dict) -> dict:
         "meme_echantillon": meme_echantillon,
         "par_type": par_type,
         "verdict": verdict,
+        "lecture": lecture,
+        "preuve_generale": preuve_generale,
+        "conclusion": conclusion,
         "avertissements": avertissements,
     }
 
@@ -127,6 +174,7 @@ def rendre_texte(resultat: dict) -> str:
         f"Avant ({a['date']}) : {pc(a['taux_pourcent'])}, IC 95 % {a['ic95_pourcent'][0]:.1f} à {a['ic95_pourcent'][1]:.1f} %, {a['documents']} document(s)",
         f"Après ({b['date']}) : {pc(b['taux_pourcent'])}, IC 95 % {b['ic95_pourcent'][0]:.1f} à {b['ic95_pourcent'][1]:.1f} %, {b['documents']} document(s)",
         f"Variation : {resultat['variation_points']:+.1f} point(s). {resultat['verdict']}",
+        f"Ce que cela permet de conclure : {resultat['conclusion']}",
     ]
     for t in resultat["par_type"]:
         if t["variation_points"] is not None:

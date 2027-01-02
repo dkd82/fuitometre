@@ -49,6 +49,15 @@ Do not mark ordinary words ("bonjour", "contrat", "service"), dates unrelated to
 
 The person in charge exports the JSONL, produces the IT/DPO report, then runs the purge command from the README to remove imported documents, annotations and local exports. The aggregated report can be kept: it contains no real value.
 
+## After a fix
+
+`fuitometre fuites --espace …` (with the same `--connecteur` as `rapport`) writes a local list of the unmasked values, with a short context and a generic track for the technician. It contains real values: keep it on this machine, it is removed by the purge. Once the tool is corrected:
+
+1. **Same sample**: measure again to check that the known leaks are fixed. This does not prove that the rate went down in general, since the tool was tuned on those documents.
+2. **New sample, never used to correct the tool**: measure it to estimate the new rate. Fuitomètre cannot check that the sample is really new: you attest it.
+
+`comparer` states what each case allows to conclude.
+
 ## Several annotators
 
 A leak rate is only as good as its reference. When two people review the same sample, Fuitomètre can show how much they agree.
